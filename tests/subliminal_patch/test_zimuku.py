@@ -444,3 +444,36 @@ def test_provider_download_uses_requested_variant_from_search(monkeypatch, archi
         "zh-TW": fix_line_ending(_CHT_SRT),
     }
     assert all(subtitle.mixed_chinese for subtitle in subtitles)
+
+
+def test_seven_zip_member_over_subtitle_cap_is_rejected(monkeypatch):
+    import subliminal_patch.providers.utils as utils_module
+    from subliminal_patch.providers.utils import SubtitleTooLarge
+
+    monkeypatch.setattr(utils_module, "MAX_SUBTITLE_SIZE", 1000)
+    archive = SevenZipArchive(_make_7z([("big.srt", b"0" * 2000)]))
+    with pytest.raises(SubtitleTooLarge):
+        archive.read("big.srt")
+
+
+def test_seven_zip_member_at_subtitle_cap_is_accepted(monkeypatch):
+    import subliminal_patch.providers.utils as utils_module
+
+    monkeypatch.setattr(utils_module, "MAX_SUBTITLE_SIZE", 1000)
+    with SevenZipArchive(_make_7z([("edge.srt", b"0" * 1000)])) as archive:
+        assert archive.read("edge.srt") == b"0" * 1000
+
+
+def test_seven_zip_total_declared_size_over_archive_cap_is_rejected(monkeypatch):
+    import subliminal_patch.providers.utils as utils_module
+    from subliminal_patch.providers.utils import SubtitleTooLarge
+
+    monkeypatch.setattr(utils_module, "MAX_ARCHIVE_UNCOMPRESSED_SIZE", 1500)
+    archive_bytes = _make_7z([("a.srt", b"0" * 1000), ("b.srt", b"0" * 1000)])
+    with pytest.raises(SubtitleTooLarge):
+        SevenZipArchive(archive_bytes)
+
+
+def test_seven_zip_read_returns_none_for_unknown_member():
+    with SevenZipArchive(_make_7z([("a.srt", b"hello")])) as archive:
+        assert archive.read("missing.srt") is None
