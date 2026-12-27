@@ -70,10 +70,33 @@ jobs:
           tests/subliminal_patch/test_archive_size_limits.py
           tests/subliminal_patch/test_zimuku.py
           tests/test_subtitle_samples.py
+          desktop/test_organizer.py
+          desktop/test_translation.py
           tests/bazarr/test_jobs_queue.py
           tests/bazarr/test_security_hardening.py
           tests/bazarr/test_scheduler.py
           tests/bazarr/test_check_update.py
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Install desktop dependencies and verify OCR data
+        shell: pwsh
+        run: |
+          python -m pip install --only-binary=:all: -r desktop/requirements.txt
+          if ($LASTEXITCODE) { exit 1 }
+          ./desktop/get-ocr-data.ps1
+      - name: Test folder matching and Gemini checkpoints offline
+        run: python -m unittest desktop.test_organizer desktop.test_translation
+      - name: Build and verify Windows executable without publishing
+        shell: pwsh
+        run: ./desktop/build.ps1
   container:
     runs-on: ubuntu-latest
     timeout-minutes: 20

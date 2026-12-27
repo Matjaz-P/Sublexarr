@@ -1,4 +1,10 @@
-import { FunctionComponent, lazy, useMemo } from "react";
+import {
+  ComponentType,
+  FunctionComponent,
+  lazy,
+  useMemo,
+  useState,
+} from "react";
 import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
 import {
   faClock,
@@ -14,54 +20,104 @@ import { useEnabledStatus } from "@/apis/hooks/site";
 import App from "@/App";
 import { Lazy } from "@/components/async";
 import Authentication from "@/pages/Authentication";
-import BlacklistMoviesView from "@/pages/Blacklist/Movies";
-import BlacklistSeriesView from "@/pages/Blacklist/Series";
-import Episodes from "@/pages/Episodes";
 import NotFound from "@/pages/errors/NotFound";
-import MoviesHistoryView from "@/pages/History/Movies";
-import SeriesHistoryView from "@/pages/History/Series";
-import MovieView from "@/pages/Movies";
-import MovieDetailView from "@/pages/Movies/Details";
-import SeriesView from "@/pages/Series";
 import SettingsApplicationView from "@/pages/Settings/Application";
-import SettingsGeneralView from "@/pages/Settings/General";
 import SettingsIntegrationsView from "@/pages/Settings/Integrations";
-import SettingsJellyfinView from "@/pages/Settings/Jellyfin";
-import SettingsLanguagesGeneralView from "@/pages/Settings/Languages/General";
 import SettingsLanguagesLayout from "@/pages/Settings/Languages/Layout";
-import SettingsLanguageMappingsView from "@/pages/Settings/Languages/Mappings";
-import SettingsLanguageProfilesView from "@/pages/Settings/Languages/Profiles";
 import SettingsLibraryView from "@/pages/Settings/Library";
-import SettingsMaintenanceView from "@/pages/Settings/Maintenance";
-import SettingsNotificationsView from "@/pages/Settings/Notifications";
-import SettingsPlexView from "@/pages/Settings/Plex";
-import SettingsProvidersAdvancedView from "@/pages/Settings/Providers/Advanced";
 import SettingsProvidersLayout from "@/pages/Settings/Providers/Layout";
-import SettingsProvidersMetadataView from "@/pages/Settings/Providers/Metadata";
-import SettingsProvidersProtectionView from "@/pages/Settings/Providers/Protection";
-import SettingsProvidersSubtitlesView from "@/pages/Settings/Providers/Subtitles";
-import SettingsProvidersTranslationView from "@/pages/Settings/Providers/Translation";
-import SettingsRadarrView from "@/pages/Settings/Radarr";
-import SettingsSchedulerView from "@/pages/Settings/Scheduler";
-import SettingsSonarrView from "@/pages/Settings/Sonarr";
-import SettingsSubtitleProcessingView from "@/pages/Settings/SubtitleProcessing";
-import SettingsSubtitlesFilesView from "@/pages/Settings/Subtitles/Files";
 import SettingsSubtitlesLayout from "@/pages/Settings/Subtitles/Layout";
-import SettingsSubtitlesSearchView from "@/pages/Settings/Subtitles/Search";
-import SettingsUIView from "@/pages/Settings/UI";
-import SystemAnnouncementsView from "@/pages/System/Announcements";
-import SystemBackupsView from "@/pages/System/Backups";
-import SystemLogsView from "@/pages/System/Logs";
-import SystemProvidersView from "@/pages/System/Providers";
-import SystemReleasesView from "@/pages/System/Releases";
-import SystemTasksView from "@/pages/System/Tasks";
-import WantedMoviesView from "@/pages/Wanted/Movies";
-import WantedSeriesView from "@/pages/Wanted/Series";
 import { Environment } from "@/utilities";
 import Redirector from "./Redirector";
 import { RouterNames } from "./RouterNames";
 import { CustomRouteObject } from "./type";
 import { RouterItemContext } from "./useRouteItems";
+
+// Defer the page code while retaining lightweight navigation and tab layouts.
+const page = (load: () => Promise<{ default: ComponentType }>) => {
+  const Screen = lazy(load);
+  return (
+    <Lazy>
+      <Screen />
+    </Lazy>
+  );
+};
+
+const BlacklistMoviesView = page(() => import("@/pages/Blacklist/Movies"));
+const BlacklistSeriesView = page(() => import("@/pages/Blacklist/Series"));
+const Episodes = page(() => import("@/pages/Episodes"));
+const MoviesHistoryView = page(() => import("@/pages/History/Movies"));
+const SeriesHistoryView = page(() => import("@/pages/History/Series"));
+const MovieView = page(() => import("@/pages/Movies"));
+const MovieDetailView = page(() => import("@/pages/Movies/Details"));
+const SeriesView = page(() => import("@/pages/Series"));
+const SettingsGeneralView = page(() => import("@/pages/Settings/General"));
+const SettingsJellyfinView = page(() => import("@/pages/Settings/Jellyfin"));
+const SettingsLanguagesGeneralView = page(
+  () => import("@/pages/Settings/Languages/General"),
+);
+const SettingsLanguageMappingsView = page(
+  () => import("@/pages/Settings/Languages/Mappings"),
+);
+const SettingsLanguageProfilesView = page(
+  () => import("@/pages/Settings/Languages/Profiles"),
+);
+const SettingsMaintenanceView = page(
+  () => import("@/pages/Settings/Maintenance"),
+);
+const SettingsNotificationsView = page(
+  () => import("@/pages/Settings/Notifications"),
+);
+const SettingsPlexView = page(() => import("@/pages/Settings/Plex"));
+const SettingsProvidersAdvancedView = page(
+  () => import("@/pages/Settings/Providers/Advanced"),
+);
+const SettingsProvidersMetadataView = page(
+  () => import("@/pages/Settings/Providers/Metadata"),
+);
+const SettingsProvidersProtectionView = page(
+  () => import("@/pages/Settings/Providers/Protection"),
+);
+const SettingsProvidersSubtitlesView = page(
+  () => import("@/pages/Settings/Providers/Subtitles"),
+);
+const SettingsProvidersTranslationView = page(
+  () => import("@/pages/Settings/Providers/Translation"),
+);
+const SettingsRadarrView = page(() => import("@/pages/Settings/Radarr"));
+const SettingsSchedulerView = page(() => import("@/pages/Settings/Scheduler"));
+const SettingsSonarrView = page(() => import("@/pages/Settings/Sonarr"));
+const SettingsSubtitleProcessingView = page(
+  () => import("@/pages/Settings/SubtitleProcessing"),
+);
+const SettingsSubtitlesFilesView = page(
+  () => import("@/pages/Settings/Subtitles/Files"),
+);
+const SettingsSubtitlesSearchView = page(
+  () => import("@/pages/Settings/Subtitles/Search"),
+);
+const SettingsUIView = page(() => import("@/pages/Settings/UI"));
+const SystemAnnouncementsView = page(
+  () => import("@/pages/System/Announcements"),
+);
+const SystemBackupsView = page(() => import("@/pages/System/Backups"));
+const SystemLogsView = page(() => import("@/pages/System/Logs"));
+const SystemProvidersView = page(() => import("@/pages/System/Providers"));
+const SystemReleasesView = page(() => import("@/pages/System/Releases"));
+const SystemTasksView = page(() => import("@/pages/System/Tasks"));
+const WantedMoviesView = page(() => import("@/pages/Wanted/Movies"));
+const WantedSeriesView = page(() => import("@/pages/Wanted/Series"));
+const SettingsOverview = page(() => import("@/pages/Settings/Overview"));
+const searchExample =
+  import.meta.env.VITE_SUBLEXARR_SAMPLE === "true"
+    ? [
+        {
+          path: "sample-search",
+          hidden: true,
+          element: page(() => import("@/pages/SampleSearch")),
+        },
+      ]
+    : [];
 
 const HistoryStats = lazy(
   () => import("@/pages/History/Statistics/HistoryStats"),
@@ -82,6 +138,7 @@ const useRoutes = (): CustomRouteObject[] => {
             index: true,
             element: <Redirector></Redirector>,
           },
+          ...searchExample,
           {
             icon: faPlay,
             name: "Series",
@@ -91,11 +148,11 @@ const useRoutes = (): CustomRouteObject[] => {
             children: [
               {
                 index: true,
-                element: <SeriesView></SeriesView>,
+                element: SeriesView,
               },
               {
                 path: ":id",
-                element: <Episodes></Episodes>,
+                element: Episodes,
               },
             ],
           },
@@ -108,11 +165,11 @@ const useRoutes = (): CustomRouteObject[] => {
             children: [
               {
                 index: true,
-                element: <MovieView></MovieView>,
+                element: MovieView,
               },
               {
                 path: ":id",
-                element: <MovieDetailView></MovieDetailView>,
+                element: MovieDetailView,
               },
             ],
           },
@@ -126,13 +183,13 @@ const useRoutes = (): CustomRouteObject[] => {
                 path: "series",
                 name: "Episodes",
                 hidden: !sonarr,
-                element: <SeriesHistoryView></SeriesHistoryView>,
+                element: SeriesHistoryView,
               },
               {
                 path: "movies",
                 name: "Movies",
                 hidden: !radarr,
-                element: <MoviesHistoryView></MoviesHistoryView>,
+                element: MoviesHistoryView,
               },
               {
                 path: "stats",
@@ -156,14 +213,14 @@ const useRoutes = (): CustomRouteObject[] => {
                 path: "series",
                 badge: data?.episodes,
                 hidden: !sonarr,
-                element: <WantedSeriesView></WantedSeriesView>,
+                element: WantedSeriesView,
               },
               {
                 name: "Movies",
                 path: "movies",
                 badge: data?.movies,
                 hidden: !radarr,
-                element: <WantedMoviesView></WantedMoviesView>,
+                element: WantedMoviesView,
               },
             ],
           },
@@ -177,13 +234,13 @@ const useRoutes = (): CustomRouteObject[] => {
                 path: "series",
                 name: "Episodes",
                 hidden: !sonarr,
-                element: <BlacklistSeriesView></BlacklistSeriesView>,
+                element: BlacklistSeriesView,
               },
               {
                 path: "movies",
                 name: "Movies",
                 hidden: !radarr,
-                element: <BlacklistMoviesView></BlacklistMoviesView>,
+                element: BlacklistMoviesView,
               },
             ],
           },
@@ -192,6 +249,8 @@ const useRoutes = (): CustomRouteObject[] => {
             name: "Settings",
             path: "settings",
             children: [
+              { index: true, element: <Navigate to="overview" replace /> },
+              { path: "overview", name: "Overview", element: SettingsOverview },
               {
                 path: "library",
                 name: "Library",
@@ -205,13 +264,13 @@ const useRoutes = (): CustomRouteObject[] => {
                     path: "sonarr",
                     name: "Sonarr",
                     hidden: true,
-                    element: <SettingsSonarrView></SettingsSonarrView>,
+                    element: SettingsSonarrView,
                   },
                   {
                     path: "radarr",
                     name: "Radarr",
                     hidden: true,
-                    element: <SettingsRadarrView></SettingsRadarrView>,
+                    element: SettingsRadarrView,
                   },
                 ],
               },
@@ -228,13 +287,13 @@ const useRoutes = (): CustomRouteObject[] => {
                     path: "plex",
                     name: "Plex",
                     hidden: true,
-                    element: <SettingsPlexView></SettingsPlexView>,
+                    element: SettingsPlexView,
                   },
                   {
                     path: "jellyfin",
                     name: "Jellyfin",
                     hidden: true,
-                    element: <SettingsJellyfinView></SettingsJellyfinView>,
+                    element: SettingsJellyfinView,
                   },
                   {
                     path: "sonarr",
@@ -271,25 +330,19 @@ const useRoutes = (): CustomRouteObject[] => {
                     path: "general",
                     name: "Selection",
                     hidden: true,
-                    element: (
-                      <SettingsLanguagesGeneralView></SettingsLanguagesGeneralView>
-                    ),
+                    element: SettingsLanguagesGeneralView,
                   },
                   {
                     path: "mappings",
                     name: "Mappings",
                     hidden: true,
-                    element: (
-                      <SettingsLanguageMappingsView></SettingsLanguageMappingsView>
-                    ),
+                    element: SettingsLanguageMappingsView,
                   },
                   {
                     path: "profiles",
                     name: "Profiles",
                     hidden: true,
-                    element: (
-                      <SettingsLanguageProfilesView></SettingsLanguageProfilesView>
-                    ),
+                    element: SettingsLanguageProfilesView,
                   },
                 ],
               },
@@ -306,41 +359,31 @@ const useRoutes = (): CustomRouteObject[] => {
                     path: "subtitles",
                     name: "Subtitles",
                     hidden: true,
-                    element: (
-                      <SettingsProvidersSubtitlesView></SettingsProvidersSubtitlesView>
-                    ),
+                    element: SettingsProvidersSubtitlesView,
                   },
                   {
                     path: "translation",
                     name: "Translation",
                     hidden: true,
-                    element: (
-                      <SettingsProvidersTranslationView></SettingsProvidersTranslationView>
-                    ),
+                    element: SettingsProvidersTranslationView,
                   },
                   {
                     path: "protection",
                     name: "Protection",
                     hidden: true,
-                    element: (
-                      <SettingsProvidersProtectionView></SettingsProvidersProtectionView>
-                    ),
+                    element: SettingsProvidersProtectionView,
                   },
                   {
                     path: "metadata",
                     name: "Metadata",
                     hidden: true,
-                    element: (
-                      <SettingsProvidersMetadataView></SettingsProvidersMetadataView>
-                    ),
+                    element: SettingsProvidersMetadataView,
                   },
                   {
                     path: "advanced",
                     name: "Advanced",
                     hidden: true,
-                    element: (
-                      <SettingsProvidersAdvancedView></SettingsProvidersAdvancedView>
-                    ),
+                    element: SettingsProvidersAdvancedView,
                   },
                 ],
               },
@@ -357,25 +400,19 @@ const useRoutes = (): CustomRouteObject[] => {
                     path: "files",
                     name: "Files",
                     hidden: true,
-                    element: (
-                      <SettingsSubtitlesFilesView></SettingsSubtitlesFilesView>
-                    ),
+                    element: SettingsSubtitlesFilesView,
                   },
                   {
                     path: "search",
                     name: "Search",
                     hidden: true,
-                    element: (
-                      <SettingsSubtitlesSearchView></SettingsSubtitlesSearchView>
-                    ),
+                    element: SettingsSubtitlesSearchView,
                   },
                   {
                     path: "processing",
                     name: "Processing",
                     hidden: true,
-                    element: (
-                      <SettingsSubtitleProcessingView></SettingsSubtitleProcessingView>
-                    ),
+                    element: SettingsSubtitleProcessingView,
                   },
                   {
                     path: "general",
@@ -402,9 +439,7 @@ const useRoutes = (): CustomRouteObject[] => {
               {
                 path: "notifications",
                 name: "Notifications",
-                element: (
-                  <SettingsNotificationsView></SettingsNotificationsView>
-                ),
+                element: SettingsNotificationsView,
               },
               {
                 path: "application",
@@ -419,27 +454,25 @@ const useRoutes = (): CustomRouteObject[] => {
                     path: "general",
                     name: "General",
                     hidden: true,
-                    element: <SettingsGeneralView></SettingsGeneralView>,
+                    element: SettingsGeneralView,
                   },
                   {
                     path: "ui",
                     name: "UI",
                     hidden: true,
-                    element: <SettingsUIView></SettingsUIView>,
+                    element: SettingsUIView,
                   },
                   {
                     path: "scheduler",
                     name: "Scheduler",
                     hidden: true,
-                    element: <SettingsSchedulerView></SettingsSchedulerView>,
+                    element: SettingsSchedulerView,
                   },
                   {
                     path: "maintenance",
                     name: "Maintenance",
                     hidden: true,
-                    element: (
-                      <SettingsMaintenanceView></SettingsMaintenanceView>
-                    ),
+                    element: SettingsMaintenanceView,
                   },
                 ],
               },
@@ -521,23 +554,23 @@ const useRoutes = (): CustomRouteObject[] => {
               {
                 path: "tasks",
                 name: "Tasks",
-                element: <SystemTasksView></SystemTasksView>,
+                element: SystemTasksView,
               },
               {
                 path: "logs",
                 name: "Logs",
-                element: <SystemLogsView></SystemLogsView>,
+                element: SystemLogsView,
               },
               {
                 path: "providers",
                 name: "Providers",
                 badge: data?.providers,
-                element: <SystemProvidersView></SystemProvidersView>,
+                element: SystemProvidersView,
               },
               {
                 path: "backup",
                 name: "Backups",
-                element: <SystemBackupsView></SystemBackupsView>,
+                element: SystemBackupsView,
               },
               {
                 path: "status",
@@ -552,13 +585,13 @@ const useRoutes = (): CustomRouteObject[] => {
               {
                 path: "releases",
                 name: "Releases",
-                element: <SystemReleasesView></SystemReleasesView>,
+                element: SystemReleasesView,
               },
               {
                 path: "announcements",
                 name: "Announcements",
                 badge: data?.announcements,
-                element: <SystemAnnouncementsView></SystemAnnouncementsView>,
+                element: SystemAnnouncementsView,
               },
             ],
           },
@@ -592,13 +625,10 @@ const useRoutes = (): CustomRouteObject[] => {
 export const Router: FunctionComponent = () => {
   const routes = useRoutes();
 
-  // TODO: Move this outside the function component scope
-  const router = useMemo(
-    () =>
-      createBrowserRouter(routes, {
-        basename: Environment.baseUrl,
-      }),
-    [routes],
+  // Badges and service visibility change independently of the route tree.
+  // Keep the router alive so a background refresh never resets an open page.
+  const [router] = useState(() =>
+    createBrowserRouter(routes, { basename: Environment.baseUrl }),
   );
 
   return (
