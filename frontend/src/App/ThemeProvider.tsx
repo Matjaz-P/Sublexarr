@@ -77,6 +77,7 @@ const resolveCssVariables: CSSVariablesResolver = () => ({
 const ThemeProvider: FunctionComponent<PropsWithChildren> = ({ children }) => {
   return (
     <MantineProvider
+      env={import.meta.env.MODE === "test" ? "test" : "default"}
       theme={themeProvider}
       defaultColorScheme="auto"
       cssVariablesResolver={resolveCssVariables}

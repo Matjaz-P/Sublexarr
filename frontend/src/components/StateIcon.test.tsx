@@ -16,10 +16,15 @@ describe("StateIcon", () => {
     mockUseMediaQuery.mockReturnValue(false);
   });
 
-  const openPopover = async (container: HTMLElement) => {
+  const openPopover = async (container: HTMLElement, touch = false) => {
     const svg = container.querySelector("svg");
     expect(svg).toBeTruthy();
-    await userEvent.click(svg!);
+    // Hover opens the popover. A click after that would immediately close it.
+    if (touch) {
+      await userEvent.click(svg!, { skipHover: true });
+    } else {
+      await userEvent.hover(svg!);
+    }
   };
 
   it("renders the ok icon variant and popover matches", async () => {
@@ -67,7 +72,7 @@ describe("StateIcon", () => {
       <StateIcon matches={["Match"]} dont={[]} isHistory={false} />,
     );
 
-    await openPopover(container);
+    await openPopover(container, true);
 
     await waitFor(() => {
       expect(screen.getByText("Matching")).toBeInTheDocument();
