@@ -18,6 +18,7 @@ import {
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { isString, uniqBy } from "lodash";
 import { useMovieSubtitleModification } from "@/apis/hooks";
+import { useLanguages } from "@/apis/hooks/languages";
 import { subtitlesTypeOptions } from "@/components/forms/uploadFormSelectorTypes";
 import { Action, Selector } from "@/components/inputs";
 import { AppColumnDef as ColumnDef } from "@/components/tables/features";
@@ -30,6 +31,7 @@ import {
   useLanguageProfileBy,
   useProfileItemsToLanguages,
 } from "@/utilities/languages";
+import { useSubtitleWriteGuard } from "./useSubtitleWriteGuard";
 
 type SubtitleFile = {
   file: File;
@@ -54,14 +56,14 @@ const validator = (
       messages: "Language is not selected",
     };
   } else {
-    const { subtitles } = movie;
-    const existing = subtitles.find(
+    const { subtitles, hiddenSubtitles } = movie;
+    const existing = [...subtitles, ...(hiddenSubtitles ?? [])].find(
       (v) => v.code2 === file.language?.code2 && isString(v.path),
     );
     if (existing !== undefined) {
       return {
         state: "warning",
-        messages: "Override existing subtitle",
+        messages: "A subtitle file already exists in this language.",
       };
     }
   }
@@ -73,6 +75,7 @@ const validator = (
 
 interface Props {
   files: File[];
+  target?: Language.Info;
   movie: Item.Movie;
   onComplete?: () => void;
 }
@@ -81,21 +84,24 @@ const MovieUploadForm: FunctionComponent<Props> = ({
   files,
   movie,
   onComplete,
+  target,
 }) => {
   const modals = useModals();
+  const { check, confirmation } = useSubtitleWriteGuard("Upload");
 
   const profile = useLanguageProfileBy(movie.profileId);
 
   const languages = useProfileItemsToLanguages(profile);
+  const { data: all } = useLanguages();
   const languageOptions = useSelectorOptions(
-    uniqBy(languages, "code2"),
+    uniqBy([...languages, ...(all ?? [])], "code2"),
     (v) => v.name,
     (v) => v.code2,
   );
 
   const defaultLanguage = useMemo(
-    () => (languages.length > 0 ? languages[0] : null),
-    [languages],
+    () => target ?? languages[0] ?? null,
+    [languages, target],
   );
 
   const form = useForm({
@@ -300,23 +306,33 @@ const MovieUploadForm: FunctionComponent<Props> = ({
   return (
     <form
       onSubmit={form.onSubmit(({ files }) => {
-        const { radarrId } = movie;
+        check(
+          files.flatMap(({ language, hi, forced }) =>
+            language
+              ? [{ item: movie, language: language.code2, hi, forced }]
+              : [],
+          ),
+          () => {
+            const { radarrId } = movie;
 
-        for (const { file, language, hi, forced } of files) {
-          if (language === null) {
-            throw new Error("Language is not selected");
-          }
+            for (const { file, language, hi, forced } of files) {
+              if (language === null) {
+                throw new Error("Language is not selected");
+              }
 
-          upload.mutate({
-            radarrId,
-            form: { file, language: language.code2, hi, forced },
-          });
-        }
+              upload.mutate({
+                radarrId,
+                form: { file, language: language.code2, hi, forced },
+              });
+            }
 
-        onComplete?.();
-        modals.closeSelf();
+            onComplete?.();
+            modals.closeSelf();
+          },
+        );
       })}
     >
+      {confirmation}
       <Stack className="table-long-break">
         <SimpleTable columns={columns} data={form.values.files}></SimpleTable>
         <Divider></Divider>

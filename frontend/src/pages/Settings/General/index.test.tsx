@@ -224,7 +224,7 @@ describe("SettingsGeneralView", () => {
   it("should generate a new API key when clicking regenerate", async () => {
     renderPage();
 
-    const apiKeyInput = screen.getByRole("textbox", { name: "API Key" });
+    const apiKeyInput = screen.getByLabelText("API Key");
 
     expect(apiKeyInput).toHaveValue("existing-api-key");
 

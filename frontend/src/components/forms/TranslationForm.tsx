@@ -14,9 +14,10 @@ import { useSubtitleAction, useSystemSettings } from "@/apis/hooks";
 import { Selector } from "@/components/inputs";
 import { useModals, withModal } from "@/modules/modals";
 import { notification } from "@/modules/task";
-import { toPython, useSelectorOptions } from "@/utilities";
+import { fromPython, toPython, useSelectorOptions } from "@/utilities";
 import FormUtils from "@/utilities/form";
 import { useEnabledLanguages } from "@/utilities/languages";
+import { useSubtitleWriteGuard } from "./useSubtitleWriteGuard";
 
 const translations = {
   af: "afrikaans",
@@ -129,14 +130,21 @@ const translations = {
 
 interface Props {
   selections: FormType.ModifySubtitle[];
+  item?: Item.Episode | Item.Movie;
+  target?: string;
+  choices?: Language.Info[];
   onSubmit?: VoidFunction;
 }
 
 const TranslationForm: FunctionComponent<Props> = ({
   selections,
+  item,
+  target,
+  choices,
   onSubmit,
 }) => {
   const settings = useSystemSettings();
+  const { check, confirmation } = useSubtitleWriteGuard("Translate");
   const { mutateAsync, isPending } = useSubtitleAction();
   const modals = useModals();
 
@@ -156,16 +164,15 @@ const TranslationForm: FunctionComponent<Props> = ({
   const isGoogleTranslator = translatorType === "google_translate";
 
   const available = useMemo(() => {
-    return (languages ?? []).filter(
+    return (choices ?? languages ?? []).filter(
       (language) =>
         (!isGoogleTranslator || language.code2 in translations) &&
         !selections.some((s) => s.language === language.code2),
     );
-  }, [languages, isGoogleTranslator, selections]);
+  }, [choices, languages, isGoogleTranslator, selections]);
 
-  const preferred = settings.data?.translator?.preferred_target
-    ?.trim()
-    .toLowerCase();
+  const preferred =
+    target ?? settings.data?.translator?.preferred_target?.trim().toLowerCase();
   const initialized = useRef(false);
   const { setFieldValue } = form;
   useEffect(() => {
@@ -196,40 +203,51 @@ const TranslationForm: FunctionComponent<Props> = ({
 
   return (
     <form
-      onSubmit={form.onSubmit(async ({ language, originalFormat }) => {
+      onSubmit={form.onSubmit(({ language, originalFormat }) => {
         if (language) {
-          try {
-            await Promise.all(
-              selections.map((s) =>
-                mutateAsync({
-                  action: "translate",
-                  form: {
-                    ...s,
-                    language: language.code2,
-                    originalFormat: toPython(originalFormat),
-                  },
-                }),
-              ),
-            );
-            showNotification(
-              notification.info(
-                "Translation started",
-                `${selections.length} subtitle(s) submitted for translation`,
-              ),
-            );
-            onSubmit?.();
-            modals.closeSelf();
-          } catch {
-            showNotification(
-              notification.error(
-                "Translation failed",
-                "An error occurred while translating subtitles",
-              ),
-            );
-          }
+          check(
+            selections.map((selection) => ({
+              item: item ?? selection,
+              language: language.code2,
+              forced: fromPython(selection.forced),
+              hi: fromPython(selection.hi),
+            })),
+            async () => {
+              try {
+                await Promise.all(
+                  selections.map((s) =>
+                    mutateAsync({
+                      action: "translate",
+                      form: {
+                        ...s,
+                        language: language.code2,
+                        originalFormat: toPython(originalFormat),
+                      },
+                    }),
+                  ),
+                );
+                showNotification(
+                  notification.info(
+                    "Translation started",
+                    `${selections.length} subtitle(s) submitted for translation`,
+                  ),
+                );
+                onSubmit?.();
+                modals.closeSelf();
+              } catch {
+                showNotification(
+                  notification.error(
+                    "Translation failed",
+                    "An error occurred while translating subtitles",
+                  ),
+                );
+              }
+            },
+          );
         }
       })}
     >
+      {confirmation}
       <Stack pos="relative">
         <LoadingOverlay visible={isPending} />
         <Alert>
@@ -238,23 +256,29 @@ const TranslationForm: FunctionComponent<Props> = ({
             {model ? ` (${model})` : ""} will be used.
           </div>
           <div>
-            Change the service under Settings → Providers → Translation.
+            Starting sends subtitle text to this service and may use paid
+            credits.
+            {!choices && " Change the service under Settings → AI Integration."}
           </div>
         </Alert>
         {isGoogleTranslator && (
           <Alert variant="outline">
-            Enabled languages not listed here are unsupported by {service}.
+            {choices ? "Languages" : "Enabled languages"} not listed here are
+            unsupported by {service}.
           </Alert>
         )}
         <Selector
           label="Translate to"
-          placeholder="Choose an enabled language"
+          searchable
+          placeholder={
+            choices ? "Choose a language" : "Choose an enabled language"
+          }
           {...options}
           {...form.getInputProps("language")}
         ></Selector>
         {translatorType === "gemini" ? (
           <Alert variant="outline">
-            Saves a separate UTF-8 SRT file with the original timing.
+            Saves a UTF-8 SRT file with the original timing.
           </Alert>
         ) : (
           <Switch
@@ -264,8 +288,12 @@ const TranslationForm: FunctionComponent<Props> = ({
           ></Switch>
         )}
         <Divider></Divider>
-        <Button type="submit" loading={isPending}>
-          Start
+        <Button
+          type="submit"
+          loading={isPending}
+          disabled={!!choices && !form.values.language}
+        >
+          {choices ? "Start translation" : "Start"}
         </Button>
       </Stack>
     </form>

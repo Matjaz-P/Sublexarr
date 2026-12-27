@@ -1,4 +1,4 @@
-import { FunctionComponent, useEffect, useMemo, useRef } from "react";
+import { FunctionComponent, useEffect, useMemo } from "react";
 import { useLanguageProfiles, useSystemSettings } from "@/apis/hooks";
 import { useEnabledStatus } from "@/apis/hooks/site";
 import Tour, { TourStep } from "@/components/tour";
@@ -9,10 +9,7 @@ import { onboardingSteps } from "./steps";
 
 const autoStartDelayMs = 600;
 
-/**
- * Renders the first-run tour and decides when to launch it automatically.
- * A fresh install (config.yaml not yet written) starts it once.
- */
+// Guided setup handles first run. The optional tour remains available from Help.
 const OnboardingTour: FunctionComponent = () => {
   const { isTourOpen, tourSession, startTour, finishTour } = useOnboarding();
   const { data: settings } = useSystemSettings();
@@ -28,7 +25,6 @@ const OnboardingTour: FunctionComponent = () => {
   const isRadarrConfigured = Boolean(
     radarr && settings?.radarr?.ip && settings?.radarr?.apikey,
   );
-  const hasEvaluatedAutoStart = useRef(false);
 
   // Steps whose target lives in a hidden section are dropped when their library
   // is disabled; the rest skip themselves automatically once fulfilled.
@@ -71,25 +67,7 @@ const OnboardingTour: FunctionComponent = () => {
   ]);
 
   useEffect(() => {
-    if (hasEvaluatedAutoStart.current) {
-      return;
-    }
-    if (settings === undefined) {
-      return;
-    }
-    hasEvaluatedAutoStart.current = true;
-
-    // Development switch to keep the tour visible for testing. Set
-    // VITE_FORCE_ONBOARDING=true in .env.local and restart the dev server.
-    if (Environment.isOnboardingForced) {
-      const forcedTimer = window.setTimeout(startTour, autoStartDelayMs);
-      return () => window.clearTimeout(forcedTimer);
-    }
-
-    if (Environment.isConfigured) {
-      return;
-    }
-
+    if (!settings || !Environment.isOnboardingForced) return;
     const timer = window.setTimeout(startTour, autoStartDelayMs);
     return () => window.clearTimeout(timer);
   }, [settings, startTour]);

@@ -8,18 +8,19 @@ export const useSystemProviders = (history?: boolean) =>
     queryFn: () => api.providers.providers(history),
   });
 
-export const useMoviesProvider = (radarrId?: number) =>
+export const useMoviesProvider = (radarrId?: number, language?: string) =>
   useQuery({
     queryKey: [
       QueryKeys.System,
       QueryKeys.Providers,
       QueryKeys.Movies,
       radarrId,
+      language,
     ],
 
     queryFn: () => {
       if (radarrId) {
-        return api.providers.movies(radarrId);
+        return api.providers.movies(radarrId, language);
       }
 
       return [];
@@ -30,18 +31,19 @@ export const useMoviesProvider = (radarrId?: number) =>
     staleTime: 0,
   });
 
-export const useEpisodesProvider = (episodeId?: number) =>
+export const useEpisodesProvider = (episodeId?: number, language?: string) =>
   useQuery({
     queryKey: [
       QueryKeys.System,
       QueryKeys.Providers,
       QueryKeys.Episodes,
       episodeId,
+      language,
     ],
 
     queryFn: () => {
       if (episodeId) {
-        return api.providers.episodes(episodeId);
+        return api.providers.episodes(episodeId, language);
       }
 
       return [];

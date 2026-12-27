@@ -39,7 +39,7 @@ const SettingsNotificationsView: FunctionComponent = () => {
       <Section header="Notifications">
         <NotificationView></NotificationView>
       </Section>
-      <Section header="Options">
+      <Section advanced header="Options">
         <Check
           label="Silent for Manual Actions"
           settingKey="settings-general-dont_notify_manual_actions"

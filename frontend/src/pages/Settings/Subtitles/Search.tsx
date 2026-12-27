@@ -44,7 +44,7 @@ const SettingsSubtitlesSearchView: FunctionComponent = () => {
           </Message>
         </CollapseBox>
       </Section>
-      <Section header="Search Scores">
+      <Section advanced header="Search Scores">
         <Slider
           label="Minimum Score For Episodes"
           settingKey="settings-general-minimum_score"
@@ -58,7 +58,7 @@ const SettingsSubtitlesSearchView: FunctionComponent = () => {
           automatically.
         </Message>
       </Section>
-      <Section header="Performance / Optimization">
+      <Section advanced header="Performance / Optimization">
         <Check
           label="Adaptive Searching"
           settingKey="settings-general-adaptive_searching"

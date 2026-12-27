@@ -1,6 +1,6 @@
 import { FunctionComponent } from "react";
 import { Link } from "react-router";
-import { Anchor, Button } from "@mantine/core";
+import { Anchor, Button, Group, PasswordInput } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import {
   useLanguages,
@@ -8,7 +8,6 @@ import {
 } from "@/apis/hooks";
 import {
   Check,
-  Chips,
   CollapseBox,
   Layout,
   Message,
@@ -19,8 +18,64 @@ import {
   Slider,
   Text,
 } from "@/pages/Settings/components";
-import { useSettingValue } from "@/pages/Settings/utilities/hooks";
+import {
+  useBaseInput,
+  useSettingValue,
+} from "@/pages/Settings/utilities/hooks";
 import { translatorOption } from "./options";
+
+const GeminiKeys = () => {
+  const { value, update } = useBaseInput({
+    settingKey: "settings-translator-gemini_keys",
+    settingOptions: {
+      defaultValue: [] as string[],
+      onSubmit: (keys: string[]) => Array.from(new Set(keys.filter(Boolean))),
+    },
+  });
+  const keys = value ?? [];
+  const rows = keys.includes("") ? keys : [...keys, ""];
+  return (
+    <>
+      {rows.map((key, index) => (
+        <Group key={index} align="end" gap="xs">
+          <PasswordInput
+            label={
+              index === 0
+                ? "Gemini API key"
+                : index === keys.length
+                  ? "Add another key (optional)"
+                  : "Gemini API key " + (index + 1)
+            }
+            autoComplete="off"
+            flex="1 1 12rem"
+            value={key}
+            visibilityToggleButtonProps={{
+              "aria-label": "Show or hide Gemini key " + (index + 1),
+            }}
+            onChange={(event) =>
+              update([
+                ...keys.slice(0, index),
+                event.currentTarget.value.trim(),
+                ...keys.slice(index + 1),
+              ])
+            }
+          />
+          {index < keys.length && (
+            <Button
+              variant="subtle"
+              color="gray"
+              type="button"
+              aria-label={"Remove Gemini key " + (index + 1)}
+              onClick={() => update(keys.filter((_, i) => i !== index))}
+            >
+              Remove
+            </Button>
+          )}
+        </Group>
+      ))}
+    </>
+  );
+};
 
 const TranslatorTestButton: FunctionComponent = () => {
   const testTranslator = useOpenAICompatibleTranslatorTestMutation();
@@ -41,7 +96,8 @@ const TranslatorTestButton: FunctionComponent = () => {
     `settings-translator-${prefix}_api_key`,
   );
   const keys = useSettingValue<string[]>("settings-translator-gemini_keys");
-  const apiKey = provider === "gemini" ? keys?.[0] : token;
+  const apiKey =
+    provider === "gemini" ? keys?.find((key) => key.trim()) : token;
   const timeout = useSettingValue<number>("settings-translator-openai_timeout");
   const canTest =
     !!model?.trim() && (custom ? !!baseUrl?.trim() : !!apiKey?.trim());
@@ -76,6 +132,7 @@ const TranslatorTestButton: FunctionComponent = () => {
       <Button
         type="button"
         disabled={!canTest}
+        style={{ alignSelf: "flex-start" }}
         loading={testTranslator.isPending}
         onClick={testConnection}
       >
@@ -100,28 +157,15 @@ const SettingsProvidersTranslationView: FunctionComponent = () => {
     .filter((l) => l.enabled)
     .map(({ code2, name }) => ({ label: name, value: code2 }));
   return (
-    <Layout name="Providers">
-      <Section header="Translating">
+    <Layout name="AI Integration">
+      <Section header="Provider connection">
         <Selector
-          label="Translator"
+          label="Translation provider"
           options={translatorOption}
-          placeholder="Default translator"
+          allowDeselect={false}
+          placeholder="Choose a provider"
           settingKey="settings-translator-translator_type"
         ></Selector>
-        <Selector
-          searchable
-          label="Translate to"
-          options={targets}
-          allowDeselect={false}
-          placeholder="Choose an enabled language"
-          settingKey="settings-translator-preferred_target"
-        />
-        <Message>
-          You can change this for each translation.{" "}
-          <Anchor component={Link} to="/settings/languages/general" size="sm">
-            Manage languages
-          </Anchor>
-        </Message>
         <CollapseBox
           settingKey="settings-translator-translator_type"
           on={(val) => val === "gemini"}
@@ -130,16 +174,7 @@ const SettingsProvidersTranslationView: FunctionComponent = () => {
             label="Gemini model"
             settingKey="settings-translator-gemini_model"
           />
-          <Chips
-            label="Gemini API keys"
-            settingKey="settings-translator-gemini_keys"
-            sanitizeFn={(values) => {
-              const uniqueKeys = new Set(
-                (values ?? []).map((value) => value.trim()).filter(Boolean),
-              );
-              return Array.from(uniqueKeys);
-            }}
-          ></Chips>
+          <GeminiKeys />
           <Message>
             Get a key from{" "}
             <a
@@ -149,9 +184,8 @@ const SettingsProvidersTranslationView: FunctionComponent = () => {
             >
               Google AI Studio
             </a>
-            . Press Enter after pasting. Translation sends subtitle text and
-            available title details to Google. Each request counts towards your
-            quota.
+            . Translation sends subtitle text and available title details to
+            Google. Each request counts towards your quota.
           </Message>
         </CollapseBox>
         {[
@@ -182,7 +216,7 @@ const SettingsProvidersTranslationView: FunctionComponent = () => {
             settingKey="settings-translator-lingarr_url"
           />
           <Message>Base URL of Lingarr (e.g., http://localhost:9876)</Message>
-          <Text
+          <Password
             label="Lingarr API Key (optional)"
             settingKey="settings-translator-lingarr_token"
           />
@@ -217,8 +251,28 @@ const SettingsProvidersTranslationView: FunctionComponent = () => {
         >
           <TranslatorTestButton />
         </CollapseBox>
+      </Section>
+      <Section header="Translation defaults">
+        <Selector
+          searchable
+          label="Translate to"
+          options={targets}
+          allowDeselect={false}
+          placeholder="Choose an enabled language"
+          settingKey="settings-translator-preferred_target"
+        />
+        <Message>
+          You can change this for each translation.{" "}
+          <Anchor component={Link} to="/settings/subtitles/languages" size="sm">
+            Manage languages
+          </Anchor>
+        </Message>
+        <Message>
+          Automatic translation can send subtitle text to your provider and use
+          paid credits. Leave it off for manual translations only.
+        </Message>
         <Check
-          label="Translate a fallback subtitle when the requested language is unavailable"
+          label="Translate automatically when a subtitle is missing"
           settingKey="settings-translator-translate_fallback_enabled"
         />
         <CollapseBox
@@ -235,14 +289,15 @@ const SettingsProvidersTranslationView: FunctionComponent = () => {
           <Message>
             The default is English (en). Sublexarr first looks for a matching
             external subtitle, then tries to download one or extract an embedded
-            track. Each translation uses your selected service and its quota.
+            track. Profiles with automatic translation first can use a local
+            source before searching providers. Each translation uses your
+            selected service and its quota.
           </Message>
         </CollapseBox>
       </Section>
       <Section
+        advanced
         header="Advanced translation"
-        collapsible
-        defaultCollapsed
         summary="Scores, request limits and credits"
       >
         <Slider

@@ -1,38 +1,27 @@
-import { FunctionComponent, useMemo } from "react";
-import { Box, Text as MantineText } from "@mantine/core";
-import { SelectorOption } from "@/components";
+import { FunctionComponent } from "react";
+import { Link } from "react-router";
+import { Anchor } from "@mantine/core";
 import {
   Check,
   CollapseBox,
-  File,
   Layout,
   Message,
-  Number,
   Section,
   Selector,
 } from "@/pages/Settings/components";
 import {
-  backupOptions,
   dayOptions,
   diskUpdateOptions,
   moviesSyncOptions,
   seriesSyncOptions,
   upgradeOptions,
 } from "./options";
+import { timeOptions } from "./timeOptions";
 
 const SettingsSchedulerView: FunctionComponent = () => {
-  const timeOptions = useMemo(() => {
-    return Array(24)
-      .fill(null)
-      .map<SelectorOption<number>>((_, idx) => ({
-        label: `${idx}:00`,
-        value: idx,
-      }));
-  }, []);
-
   return (
     <Layout name="Scheduler">
-      <Section header="Sonarr/Radarr Sync">
+      <Section advanced header="Sonarr/Radarr Sync">
         <Selector
           label="Sync with Sonarr"
           options={seriesSyncOptions}
@@ -44,7 +33,7 @@ const SettingsSchedulerView: FunctionComponent = () => {
           settingKey="settings-radarr-movies_sync"
         ></Selector>
       </Section>
-      <Section header="Disk Indexing">
+      <Section advanced header="Disk Indexing">
         <Selector
           label="Update All Episode Subtitles from Disk"
           settingKey="settings-sonarr-full_update"
@@ -138,51 +127,9 @@ const SettingsSchedulerView: FunctionComponent = () => {
           settingKey="settings-general-upgrade_frequency"
         ></Selector>
       </Section>
-      <Section header="Backups">
-        <File
-          label="Folder"
-          settingKey="settings-backup-folder"
-          type="bazarr"
-        ></File>
-        <Message>Absolute path to the backup directory</Message>
-        <Number
-          label="Retention"
-          settingKey="settings-backup-retention"
-          rightSection={
-            <Box w="4rem" style={{ justifyContent: "flex-end" }}>
-              <MantineText size="xs" px="sm" c="dimmed">
-                Days
-              </MantineText>
-            </Box>
-          }
-        ></Number>
-        <Selector
-          label="Backup Database and Configuration File"
-          settingKey="settings-backup-frequency"
-          options={backupOptions}
-        ></Selector>
-
-        <CollapseBox
-          settingKey="settings-backup-frequency"
-          on={(k) => k === "Weekly"}
-        >
-          <Selector
-            label="Day of Week"
-            settingKey="settings-backup-day"
-            options={dayOptions}
-          ></Selector>
-        </CollapseBox>
-        <CollapseBox
-          settingKey="settings-backup-frequency"
-          on={(k) => k === "Daily" || k === "Weekly"}
-        >
-          <Selector
-            label="Time of Day"
-            settingKey="settings-backup-hour"
-            options={timeOptions}
-          ></Selector>
-        </CollapseBox>
-      </Section>
+      <Anchor component={Link} to="/settings/system/backups" size="sm">
+        Backup schedule and retention
+      </Anchor>
     </Layout>
   );
 };

@@ -7,6 +7,7 @@ import {
   useSystemSettings,
 } from "@/apis/hooks";
 import { customRender, screen } from "@/tests";
+import { AdvancedContext } from "../utilities/advanced";
 import SettingsProvidersTranslationView from "./Translation";
 
 vi.mock("@/apis/hooks", async (importOriginal) => {
@@ -89,51 +90,54 @@ describe("SettingsProvidersTranslationView", () => {
     vitest.clearAllMocks();
   });
 
-  it("renders the Translating section header", () => {
+  it("renders the Provider connection section header", () => {
     renderPage();
 
     expect(
-      screen.getByRole("heading", { name: "Translating" }),
+      screen.getByRole("heading", { name: "Provider connection" }),
     ).toBeInTheDocument();
   });
 
   it("keeps the normal translation controls visible while hiding tuning options", async () => {
-    renderPage();
+    setupMocks(baseSettings);
+    const renderMode = (show: boolean) => (
+      <AdvancedContext.Provider value={show}>
+        <SettingsProvidersTranslationView />
+      </AdvancedContext.Provider>
+    );
+    const { rerender } = customRender(renderMode(false));
     expect(
       screen.getByRole("combobox", { name: "Translate to" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("slider")).not.toBeInTheDocument();
-    await userEvent.click(
-      screen.getByRole("button", { name: /Advanced translation/ }),
-    );
+    rerender(renderMode(true));
     expect(screen.getByRole("slider")).toBeInTheDocument();
     expect(screen.getByText("Gemini batch size")).toBeInTheDocument();
   });
 
-  it("should sanitize Gemini API keys when removing a chip", async () => {
+  it("removes a Gemini key without displaying its value", async () => {
     renderPage();
-
-    const chipInput = screen.getByRole("combobox", {
-      name: "Gemini API keys",
-    });
-
-    await userEvent.click(chipInput);
-    await userEvent.keyboard("{Backspace}");
-
-    expect(screen.queryByText("key1")).not.toBeInTheDocument();
+    const input = screen.getByLabelText("Gemini API key");
+    expect(input).toHaveAttribute("type", "password");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Remove Gemini key 1" }),
+    );
+    expect(input).toHaveValue("");
   });
 
-  it("should trim whitespace when adding a Gemini API key", async () => {
+  it("trims and saves additional Gemini API keys", async () => {
     renderPage();
-
-    const chipInput = screen.getByRole("combobox", {
-      name: "Gemini API keys",
-    });
-
-    await userEvent.type(chipInput, "  key2  ");
-    await userEvent.keyboard("{Enter}");
-
-    expect(screen.getByText("key2")).toBeInTheDocument();
+    const input = screen.getByLabelText("Add another key (optional)");
+    await userEvent.type(input, "  key2  ");
+    expect(input).toHaveAttribute("type", "password");
+    expect(input).toHaveValue("key2");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(
+      mockedUseSettingsMutation.mock.results.at(-1)?.value.mutate,
+    ).toHaveBeenCalledWith(
+      { "settings-translator-gemini_keys": ["key1", "key2"] },
+      expect.anything(),
+    );
   });
 
   it("tests the OpenAI-compatible translator with the current settings", async () => {

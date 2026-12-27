@@ -162,6 +162,7 @@ const ProfilesSections: FunctionComponent<ProfilesSectionsProps> = ({
         )}
       </Section>
       <Section
+        advanced
         header="Tag-Based Automatic Language Profile Selection"
         summary="Assign profiles via Sonarr/Radarr tags"
       >

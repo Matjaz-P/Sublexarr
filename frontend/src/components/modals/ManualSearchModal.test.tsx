@@ -4,6 +4,10 @@ import { describe, expect, it, vitest } from "vitest";
 import { customRender, screen } from "@/tests";
 import { MovieSearchModal } from "./ManualSearchModal";
 
+const profile = {
+  name: "English",
+  items: [{ language: "en" }],
+} as Language.Profile;
 const item = {
   radarrId: 5,
   title: "Movie Title",
@@ -51,7 +55,7 @@ describe("ManualSearchModal", () => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         context={{} as any}
         id="test"
-        innerProps={{ item, query, download }}
+        innerProps={{ item, profile, query, download }}
       />,
     );
 
@@ -71,7 +75,7 @@ describe("ManualSearchModal", () => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         context={{} as any}
         id="test"
-        innerProps={{ item, query, download }}
+        innerProps={{ item, profile, query, download }}
       />,
     );
 
@@ -92,7 +96,7 @@ describe("ManualSearchModal", () => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         context={{} as any}
         id="test"
-        innerProps={{ item, query, download }}
+        innerProps={{ item, profile, query, download }}
       />,
     );
 
@@ -114,7 +118,7 @@ describe("ManualSearchModal", () => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         context={{} as any}
         id="test"
-        innerProps={{ item, query, download }}
+        innerProps={{ item, profile, query, download }}
       />,
     );
 
@@ -137,12 +141,12 @@ describe("ManualSearchModal", () => {
       <MovieSearchModal
         context={{} as never}
         id="test"
-        innerProps={{ item, query, download }}
+        innerProps={{ item, profile, query, download }}
       />,
     );
     expect(results.refetch).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Search" }));
-    expect(query).toHaveBeenCalledWith(item.radarrId);
+    expect(query).toHaveBeenCalledWith(item.radarrId, undefined);
     expect(screen.queryByText("uploader1")).not.toBeInTheDocument();
     await userEvent.click(
       screen.getByRole("combobox", { name: "Filter by subtitle type" }),
@@ -167,7 +171,7 @@ describe("ManualSearchModal", () => {
       <MovieSearchModal
         context={{} as never}
         id="test"
-        innerProps={{ item, query, download }}
+        innerProps={{ item, profile, query, download }}
       />,
     );
     await userEvent.click(screen.getByRole("button", { name: "Search" }));

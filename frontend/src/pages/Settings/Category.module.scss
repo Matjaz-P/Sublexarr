@@ -1,0 +1,80 @@
+.container {
+  @include mantine.dark {
+    --mantine-color-dimmed: var(--mantine-color-dark-1);
+  }
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  gap: var(--mantine-spacing-xl);
+  align-items: start;
+}
+
+.navigation {
+  position: sticky;
+  top: calc(var(--app-shell-header-offset, 0px) + 1rem);
+}
+
+.links {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.links a,
+.mobile {
+  display: flex;
+  gap: var(--mantine-spacing-xs);
+  align-items: center;
+  font-size: var(--mantine-font-size-sm);
+  padding: 0.65rem var(--mantine-spacing-sm);
+  text-decoration: none;
+  border-radius: var(--mantine-radius-sm);
+  color: inherit;
+
+  &:hover {
+    background-color: var(--mantine-color-default-hover);
+  }
+
+  &[aria-current="page"] {
+    color: light-dark(
+      var(--mantine-color-brand-8),
+      var(--mantine-color-brand-2)
+    );
+    background: var(--mantine-color-brand-light);
+    font-weight: 600;
+  }
+}
+
+.mobile {
+  display: none;
+}
+
+.content {
+  min-width: 0;
+}
+
+@media (width <= 62em) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--mantine-spacing-md);
+  }
+
+  .navigation {
+    position: static;
+  }
+
+  .caption,
+  .description,
+  .links[data-expanded="false"] {
+    display: none;
+  }
+
+  .mobile {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    background: var(--mantine-color-default);
+    border: 1px solid var(--mantine-color-default-border);
+  }
+}

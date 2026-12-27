@@ -4,6 +4,7 @@ import { Container, Group, Menu, Stack } from "@mantine/core";
 import { useDocumentTitle } from "@mantine/hooks";
 import { showNotification } from "@mantine/notifications";
 import {
+  faClosedCaptioning,
   faCloudUploadAlt,
   faEllipsis,
   faHardDrive,
@@ -11,7 +12,6 @@ import {
   faSearch,
   faSync,
   faToolbox,
-  faUser,
   faWrench,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -38,7 +38,7 @@ import { notification, task, TaskGroup } from "@/modules/task";
 import ItemOverview from "@/pages/views/ItemOverview";
 import { RouterNames } from "@/Router/RouterNames";
 import { useLanguageProfileBy } from "@/utilities/languages";
-import Table from "./table";
+import MovieSubtitles from "./table";
 
 const MovieDetailView: FunctionComponent = () => {
   const param = useParams();
@@ -81,23 +81,32 @@ const MovieDetailView: FunctionComponent = () => {
     [downloadAsync],
   );
 
+  const openSubtitles = (initialLanguage?: string, startWithSearch = false) => {
+    if (movie)
+      modals.openContextModal(MovieSearchModal, {
+        item: movie,
+        profile,
+        initialLanguage,
+        startWithSearch,
+        download,
+        query: useMoviesProvider,
+      });
+  };
+
   const onDrop = useCallback(
     (files: File[]) => {
-      if (movie && profile) {
+      if (movie) {
         modals.openContextModal(MovieUploadModal, {
           files,
           movie,
         });
       } else {
         showNotification(
-          notification.warn(
-            "Cannot Upload Files",
-            "movie or language profile is not ready",
-          ),
+          notification.warn("Cannot Upload Files", "Movie is not ready"),
         );
       }
     },
-    [modals, movie, profile],
+    [modals, movie],
   );
 
   const hasTask = useIsMovieActionRunning();
@@ -112,18 +121,23 @@ const MovieDetailView: FunctionComponent = () => {
     return <Navigate to={RouterNames.NotFound}></Navigate>;
   }
 
-  const allowEdit = movie?.profileId !== undefined;
-
   return (
     <Container fluid px={0}>
       <QueryOverlay result={movieQuery}>
         <UploadDropzone
           openRef={openDropzone}
-          active={profile !== undefined}
+          active={!!movie}
           onDrop={onDrop}
         ></UploadDropzone>
         <Toolbox>
           <Group gap="xs">
+            <Toolbox.Button
+              icon={faClosedCaptioning}
+              disabled={!movie || hasTask}
+              onClick={() => openSubtitles()}
+            >
+              Subtitles
+            </Toolbox.Button>
             <Toolbox.Button
               icon={faSync}
               disabled={hasTask}
@@ -165,27 +179,12 @@ const MovieDetailView: FunctionComponent = () => {
                 }
               }}
             >
-              Search
-            </Toolbox.Button>
-            <Toolbox.Button
-              icon={faUser}
-              disabled={!isNumber(movie?.profileId) || hasTask}
-              onClick={() => {
-                if (movie) {
-                  modals.openContextModal(MovieSearchModal, {
-                    item: movie,
-                    download,
-                    query: useMoviesProvider,
-                  });
-                }
-              }}
-            >
-              Manual
+              Find missing
             </Toolbox.Button>
           </Group>
           <Group gap="xs">
             <Toolbox.Button
-              disabled={!allowEdit || movie.profileId === null || hasTask}
+              disabled={!movie || hasTask}
               icon={faCloudUploadAlt}
               onClick={() => openDropzone.current?.()}
             >
@@ -246,7 +245,12 @@ const MovieDetailView: FunctionComponent = () => {
         </Toolbox>
         <Stack>
           <ItemOverview item={movie ?? null} details={[]}></ItemOverview>
-          <Table movie={movie ?? null} disabled={hasTask}></Table>
+          <MovieSubtitles
+            movie={movie ?? null}
+            disabled={hasTask}
+            onSearch={openSubtitles}
+            onManualSearch={() => openSubtitles(undefined, true)}
+          />
         </Stack>
       </QueryOverlay>
     </Container>

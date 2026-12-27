@@ -35,12 +35,14 @@ export const onboardingSteps: TourStep[] = [
     description: (
       <>
         <Text size="sm">
-          Sublexarr downloads the subtitles you want for the series and movies
-          managed by Sonarr and Radarr. This short tour covers the settings to
-          get running first.
+          To check your collection without an API key, close this tour and
+          choose
+          <b> Folders</b>. To sync with Sonarr or Radarr and automate subtitle
+          downloads, continue this tour.
         </Text>
         <Text size="sm" mt="xs">
-          You can skip it at any time and restart it later from Settings → UI.
+          You can skip it at any time and restart it later from Settings →
+          System → Appearance.
         </Text>
       </>
     ),
@@ -77,8 +79,8 @@ export const onboardingSteps: TourStep[] = [
     description: (
       <>
         <Text size="sm">
-          Enter the address, port and API key of your Sonarr, click <b>Test</b>{" "}
-          to confirm, then save.
+          Enter the Sonarr address and port. Paste the API key or import it from
+          Sonarr’s config.xml. Click <b>Test</b>, then save.
         </Text>
         <Text size="sm" mt="xs" c="dimmed">
           Running Sublexarr in Docker? Don't use <Code>localhost</Code> to reach
@@ -134,8 +136,8 @@ export const onboardingSteps: TourStep[] = [
     autoAdvanceMs: 30000,
     blockedMessage: (
       <Text size="sm">
-        Sublexarr needs at least one of Sonarr or Radarr. Enable one and save to
-        continue.
+        Automatic sync needs Sonarr or Radarr. To scan a folder directly, close
+        the tour and open Folders.
       </Text>
     ),
     description: (
@@ -159,8 +161,8 @@ export const onboardingSteps: TourStep[] = [
     description: (
       <>
         <Text size="sm">
-          Enter the address, port and API key of your Radarr. The default port
-          is <Code>7878</Code>. Test it, then save.
+          Enter the Radarr address and port (usually <Code>7878</Code>). Paste
+          the API key or import it from Radarr’s config.xml. Test it, then save.
         </Text>
         <Text size="sm" mt="xs" c="dimmed">
           Sonarr and Radarr are independent - you can set up the other one
@@ -196,7 +198,7 @@ export const onboardingSteps: TourStep[] = [
     id: "languages",
     title: "Choose your subtitle languages",
     icon: faLanguage,
-    route: "/settings/languages/general",
+    route: "/settings/subtitles/languages",
     target: '[data-testid="section-Subtitles Language"]',
     secondaryTargets: [saveTarget],
     placement: "bottom",
@@ -220,7 +222,7 @@ export const onboardingSteps: TourStep[] = [
     id: "profiles",
     title: "Build a language profile",
     icon: faLayerGroup,
-    route: "/settings/languages/profiles",
+    route: "/settings/subtitles/profiles",
     target: '[data-testid="section-Languages Profile"]',
     secondaryTargets: [saveTarget],
     placement: "bottom",
@@ -336,8 +338,8 @@ export const onboardingSteps: TourStep[] = [
     advanceWhenPresent: '[data-onboarding="media-selected"]',
     description: (
       <Text size="sm">
-        Select the movies to update: <b>Select all matching filters</b>,{" "}
-        <b>Select all on this page</b>, or tick individual movies.
+        Choose individual movies using their posters or table checkboxes. To
+        include every result, use <b>Select all matching filters</b>.
       </Text>
     ),
   },
@@ -402,8 +404,8 @@ export const onboardingSteps: TourStep[] = [
     advanceWhenPresent: '[data-onboarding="media-selected"]',
     description: (
       <Text size="sm">
-        Select the series to update: <b>Select all matching filters</b>,{" "}
-        <b>Select all on this page</b>, or tick individual series.
+        Choose individual series using their posters or table checkboxes. To
+        include every result, use <b>Select all matching filters</b>.
       </Text>
     ),
   },

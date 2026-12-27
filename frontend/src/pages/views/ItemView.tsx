@@ -16,23 +16,20 @@ import {
   Indicator,
   Menu,
   Pill,
-  Popover,
   SegmentedControl,
-  Stack,
   Table,
+  Text,
+  Title,
   Tooltip,
 } from "@mantine/core";
 import { IconDefinition } from "@fortawesome/fontawesome-common-types";
 import {
   faCaretDown,
   faCaretUp,
-  faCheck,
   faClock,
   faFilter,
   faSort,
   faSquareCheck,
-  faTableCellsLarge,
-  faTableList,
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -69,6 +66,7 @@ import {
   BulkActionBarControls,
   BulkActionBarSaveButton,
 } from "./BulkActionBar";
+import { LibraryViewToggle } from "./LibraryViewToggle";
 
 const EMPTY_TAGS: string[] = [];
 const MAX_VISIBLE_TAGS = 2;
@@ -85,7 +83,7 @@ const ToolboxIconButton = ({
     size="xs"
     leftSection={<FontAwesomeIcon icon={icon} size="lg" />}
     styles={{
-      root: { height: "auto", padding: "6px 12px" },
+      root: { height: "auto", padding: "6px 8px" },
       inner: { flexDirection: "column", gap: 6 },
       section: { marginInlineEnd: 0 },
     }}
@@ -118,6 +116,7 @@ type SetFilter = <K extends keyof Parameter.ListFilters>(
 ) => void;
 
 interface Props<T extends Item.Base = Item.Base> {
+  title?: string;
   queryKey: QueryKey;
   queryFn: RangeQuery<T>;
   columns: ColumnDef<T>[];
@@ -160,7 +159,7 @@ interface TagsFilterProps {
 
 // Keeps the selected tags in local state so picking an option does not push a
 // URL change (which closes the dropdown). The URL is updated once the dropdown
-// closes or the control unmounts (e.g. the mobile popover closes).
+// closes or the control unmounts (e.g. the filters are collapsed).
 const sameTags = (a: string[], b: string[]) =>
   a.length === b.length && a.every((tag, i) => tag === b[i]);
 
@@ -315,8 +314,6 @@ const ItemViewSortControl = ({
   );
 };
 
-// Filter and sort controls. Rendered as a fragment so the parent can lay them
-// out inline (desktop) or stacked inside a popover (mobile).
 const ItemViewFilterControls = ({
   query,
   filterConfig,
@@ -420,6 +417,7 @@ const ItemViewFilterControls = ({
 };
 
 interface ToolboxProps {
+  title?: string;
   totalCount: number;
   viewMode: ViewMode;
   canShowPoster: boolean;
@@ -450,6 +448,7 @@ type SharedToolboxProps = Omit<
 >;
 
 const ItemViewToolbox = ({
+  title,
   totalCount,
   viewMode,
   canShowPoster,
@@ -467,42 +466,6 @@ const ItemViewToolbox = ({
   modifyMutation,
 }: ToolboxProps) => {
   const [filtersOpened, setFiltersOpened] = useState(false);
-
-  // Collapse the inline filter controls into a popover button when they no
-  // longer fit next to the Select button. Records the width at which the
-  // controls overflowed so they only expand again when there is room.
-  const [groupEl, setGroupEl] = useState<HTMLDivElement | null>(null);
-  const controlsWidth = useRef(0);
-  const [collapsed, setCollapsed] = useState(false);
-  const collapsedRef = useRef(collapsed);
-
-  useEffect(() => {
-    collapsedRef.current = collapsed;
-  }, [collapsed]);
-
-  useEffect(() => {
-    if (!groupEl) {
-      return;
-    }
-
-    const epsilon = 8;
-    const observer = new ResizeObserver(() => {
-      if (
-        !collapsedRef.current &&
-        groupEl.scrollWidth > groupEl.clientWidth + epsilon
-      ) {
-        controlsWidth.current = groupEl.scrollWidth;
-        setCollapsed(true);
-      } else if (
-        collapsedRef.current &&
-        groupEl.clientWidth >= controlsWidth.current + epsilon
-      ) {
-        setCollapsed(false);
-      }
-    });
-    observer.observe(groupEl);
-    return () => observer.disconnect();
-  }, [groupEl]);
 
   const activeFilterCount = Object.keys(query.filters ?? {}).length;
 
@@ -555,119 +518,58 @@ const ItemViewToolbox = ({
 
   return (
     <Toolbox>
-      <Group
-        ref={setGroupEl}
-        gap="sm"
-        wrap="nowrap"
-        align="center"
-        flex={1}
-        miw={0}
-        preventGrowOverflow={false}
-      >
+      {title && (
+        <Group gap="xs" wrap="nowrap">
+          <Title order={1} size="h3">
+            {title}
+          </Title>
+          <Text c="dimmed" size="sm" fw={500}>
+            {totalCount.toLocaleString()}
+          </Text>
+        </Group>
+      )}
+      <Group gap={4} wrap="nowrap" flex={1} miw="fit-content">
         <ToolboxIconButton
+          mr="auto"
           disabled={totalCount === 0}
           icon={faSquareCheck}
-          style={{ flexShrink: 0 }}
           data-onboarding="media-select"
           onClick={bulkSelection.toggleActive}
         >
           Select
         </ToolboxIconButton>
-
-        {!collapsed && (
-          <Group
-            gap="sm"
-            wrap="nowrap"
-            align="center"
-            style={{ flexShrink: 0 }}
-          >
-            {controls}
-          </Group>
-        )}
-      </Group>
-
-      <Group gap="sm" wrap="nowrap" align="center">
         {viewMode === "poster" && (
           <ItemViewSortControl
             query={query}
             filterConfig={filterConfig}
             setSort={setSort}
-          ></ItemViewSortControl>
+          />
         )}
-
-        {canShowPoster && (
-          <Menu position="bottom-end" shadow="md" withinPortal>
-            <Menu.Target>
-              <ToolboxIconButton
-                icon={viewMode === "table" ? faTableList : faTableCellsLarge}
-                aria-label={`View: ${viewMode}`}
-              >
-                View
-              </ToolboxIconButton>
-            </Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Item
-                leftSection={
-                  <FontAwesomeIcon icon={faTableList}></FontAwesomeIcon>
-                }
-                rightSection={
-                  viewMode === "table" ? (
-                    <FontAwesomeIcon icon={faCheck}></FontAwesomeIcon>
-                  ) : undefined
-                }
-                onClick={() => onViewModeChange("table")}
-              >
-                Table view
-              </Menu.Item>
-              <Menu.Item
-                leftSection={
-                  <FontAwesomeIcon icon={faTableCellsLarge}></FontAwesomeIcon>
-                }
-                rightSection={
-                  viewMode === "poster" ? (
-                    <FontAwesomeIcon icon={faCheck}></FontAwesomeIcon>
-                  ) : undefined
-                }
-                onClick={() => onViewModeChange("poster")}
-              >
-                Poster view
-              </Menu.Item>
-            </Menu.Dropdown>
-          </Menu>
-        )}
-
-        {collapsed && (
-          <Popover
-            opened={filtersOpened}
-            onChange={setFiltersOpened}
-            position="bottom-end"
-            withArrow
-            shadow="md"
-            withinPortal
+        <Indicator
+          disabled={!activeFilterCount}
+          label={activeFilterCount}
+          size={16}
+        >
+          <ToolboxIconButton
+            icon={faFilter}
+            aria-expanded={filtersOpened}
+            onClick={() => setFiltersOpened((opened) => !opened)}
           >
-            <Popover.Target>
-              <Indicator
-                disabled={activeFilterCount === 0}
-                label={activeFilterCount}
-                size={16}
-              >
-                <ToolboxIconButton
-                  icon={faFilter}
-                  aria-label="Filters"
-                  onClick={() => setFiltersOpened((opened) => !opened)}
-                >
-                  Filters
-                </ToolboxIconButton>
-              </Indicator>
-            </Popover.Target>
-            <Popover.Dropdown>
-              <Stack gap="xs" w={260}>
-                {controls}
-              </Stack>
-            </Popover.Dropdown>
-          </Popover>
+            Filters
+          </ToolboxIconButton>
+        </Indicator>
+        {canShowPoster && (
+          <LibraryViewToggle
+            viewMode={viewMode}
+            onViewModeChange={onViewModeChange}
+          />
         )}
       </Group>
+      {filtersOpened && (
+        <Group w="100%" gap="sm">
+          {controls}
+        </Group>
+      )}
     </Toolbox>
   );
 };
@@ -894,6 +796,7 @@ const ItemPosterView = <T extends Item.Base>({
 };
 
 const ItemView = <T extends Item.Base>({
+  title,
   queryKey,
   queryFn,
   columns,
@@ -946,7 +849,8 @@ const ItemView = <T extends Item.Base>({
   const showPoster = canShowPoster && viewMode === "poster";
 
   const toolbox: SharedToolboxProps = {
-    viewMode,
+    title,
+    viewMode: showPoster ? "poster" : "table",
     canShowPoster,
     onViewModeChange: setViewMode,
     query,

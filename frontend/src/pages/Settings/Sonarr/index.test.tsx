@@ -11,6 +11,9 @@ vi.mock("@/apis/hooks/system", async (importOriginal) => {
   return {
     ...actual,
     useSystemSettings: vitest.fn(),
+    useBadges: () => ({
+      data: { sonarr_signalr: "DOWN", radarr_signalr: "DOWN" },
+    }),
     useSettingsMutation: vitest.fn(),
   };
 });
@@ -108,6 +111,31 @@ describe("SettingsSonarrView", () => {
 
     expect(screen.getByRole("textbox", { name: "Base URL" })).toHaveValue(
       "sonarr",
+    );
+  });
+
+  it("stages only the masked API key until Save", async () => {
+    renderPage(true);
+    const input = screen.getByLabelText("API Key");
+    const file = new File(
+      ["<Config><Port>9000</Port><ApiKey>sample-key</ApiKey></Config>"],
+      "config.xml",
+    );
+    const mutate =
+      mockedUseSettingsMutation.mock.results[
+        mockedUseSettingsMutation.mock.results.length - 1
+      ].value.mutate;
+
+    await userEvent.upload(screen.getByLabelText("Sonarr config.xml"), file);
+    await screen.findByText(/API key imported/);
+    expect(input).toHaveAttribute("type", "password");
+    expect(input).toHaveValue("sample-key");
+    expect(mutate).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
+    expect(mutate).toHaveBeenCalledWith(
+      { "settings-sonarr-apikey": "sample-key" },
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
     );
   });
 

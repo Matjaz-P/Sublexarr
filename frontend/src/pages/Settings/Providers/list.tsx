@@ -34,6 +34,8 @@ export interface ProviderInfo {
   // Key of an integration (from IntegrationList) this provider depends on.
   // When set, the provider modal warns if that integration is not configured.
   requiredIntegration?: string;
+  // Retain legacy entries so existing installations can disable them.
+  retired?: boolean;
   inputs?: AvailableInput[];
 }
 
@@ -187,6 +189,7 @@ export const ProviderList: Readonly<ProviderInfo[]> = [
   {
     key: "bsplayer",
     name: "BSplayer",
+    retired: true,
     description:
       "Provider removed from Sublexarr because it was causing too many issues.\nIt will always return no subtitles.",
   },

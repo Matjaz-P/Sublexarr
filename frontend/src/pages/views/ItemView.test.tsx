@@ -63,7 +63,29 @@ describe("ItemView", () => {
     window.history.pushState({}, "", "/");
   });
 
-  it("renders the table view by default", async () => {
+  it("renders the poster view by default", async () => {
+    customRender(
+      <ItemView
+        queryKey={queryKey}
+        queryFn={buildQueryFn()}
+        columns={columns}
+        useAllItems={mockUseAllItems}
+        modifyMutation={mockMutation}
+        viewModeKey="test-view-mode"
+        renderPoster={renderPoster}
+        filterConfig={filterConfig}
+      ></ItemView>,
+    );
+
+    expect(await screen.findByTestId("poster-card")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Posters", pressed: true }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader")).not.toBeInTheDocument();
+  });
+
+  it("switches from a saved table preference to posters and persists it", async () => {
+    window.localStorage.setItem("test-view-mode", JSON.stringify("table"));
     customRender(
       <ItemView
         queryKey={queryKey}
@@ -80,27 +102,7 @@ describe("ItemView", () => {
     expect(
       await screen.findByRole("columnheader", { name: "Name" }),
     ).toBeInTheDocument();
-    expect(screen.queryByTestId("poster-card")).not.toBeInTheDocument();
-  });
-
-  it("switches to the poster view and persists the selection", async () => {
-    customRender(
-      <ItemView
-        queryKey={queryKey}
-        queryFn={buildQueryFn()}
-        columns={columns}
-        useAllItems={mockUseAllItems}
-        modifyMutation={mockMutation}
-        viewModeKey="test-view-mode"
-        renderPoster={renderPoster}
-        filterConfig={filterConfig}
-      ></ItemView>,
-    );
-
-    await userEvent.click(
-      await screen.findByRole("button", { name: "View: table" }),
-    );
-    await userEvent.click(await screen.findByText("Poster view"));
+    await userEvent.click(screen.getByRole("button", { name: "Posters" }));
 
     expect(await screen.findByTestId("poster-card")).toBeInTheDocument();
     expect(screen.queryByRole("columnheader")).not.toBeInTheDocument();
@@ -144,10 +146,10 @@ describe("ItemView", () => {
       ></ItemView>,
     );
 
-    await userEvent.click(
-      await screen.findByRole("button", { name: "View: poster" }),
+    await userEvent.click(await screen.findByRole("button", { name: "Table" }));
+    expect(window.localStorage.getItem("test-view-mode")).toBe(
+      JSON.stringify("table"),
     );
-    await userEvent.click(await screen.findByText("Table view"));
 
     expect(
       await screen.findByRole("columnheader", { name: "Name" }),
@@ -156,6 +158,7 @@ describe("ItemView", () => {
   });
 
   it("sorts by clicking the column header", async () => {
+    window.localStorage.setItem("test-view-mode", JSON.stringify("table"));
     customRender(
       <ItemView
         queryKey={queryKey}
@@ -246,7 +249,8 @@ describe("ItemView", () => {
       ></ItemView>,
     );
 
-    await screen.findByRole("columnheader", { name: "Name" });
+    await screen.findByTestId("poster-card");
+    await userEvent.click(screen.getByRole("button", { name: "Filters" }));
     await userEvent.click(screen.getByText("Monitored"));
 
     expect(window.location.search).toContain("monitored=true");
@@ -269,6 +273,7 @@ describe("ItemView", () => {
 
     await screen.findByRole("columnheader", { name: "Name" });
 
+    await userEvent.click(screen.getByRole("button", { name: "Filters" }));
     const monitored = screen.getByRole("radiogroup", { name: "Monitored" });
     await userEvent.click(within(monitored).getByText("All"));
 
@@ -290,6 +295,7 @@ describe("ItemView", () => {
 
     await screen.findByRole("columnheader", { name: "Name" });
 
+    await userEvent.click(screen.getByRole("button", { name: "Filters" }));
     const tagsInput = screen.getByPlaceholderText("Tags");
     await userEvent.click(tagsInput);
     await userEvent.click(
@@ -315,7 +321,9 @@ describe("ItemView", () => {
       ></ItemView>,
     );
 
-    expect(screen.queryByText("Poster view")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Posters" }),
+    ).not.toBeInTheDocument();
     expect(
       await screen.findByRole("columnheader", { name: "Name" }),
     ).toBeInTheDocument();

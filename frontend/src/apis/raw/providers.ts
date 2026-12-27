@@ -17,10 +17,10 @@ class ProviderApi extends BaseApi {
     await this.post("", { action: "reset" });
   }
 
-  async movies(id: number) {
+  async movies(id: number, language?: string) {
     const response = await this.get<DataWrapper<RawSearchResultType[]>>(
       "/movies",
-      { radarrid: id },
+      { radarrid: id, language },
     );
     return response.data.map(camelCaseKeys);
   }
@@ -29,11 +29,12 @@ class ProviderApi extends BaseApi {
     await this.post("/movies", snakeCaseKeys(form), { radarrid });
   }
 
-  async episodes(episodeid: number) {
+  async episodes(episodeid: number, language?: string) {
     const response = await this.get<DataWrapper<RawSearchResultType[]>>(
       "/episodes",
       {
         episodeid,
+        language,
       },
     );
     return response.data.map(camelCaseKeys);

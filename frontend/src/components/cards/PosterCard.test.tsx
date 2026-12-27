@@ -54,6 +54,39 @@ describe("PosterCard", () => {
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
 
+  it("falls back to the same title's fanart before showing a placeholder", () => {
+    customRender(
+      <PosterCard
+        title="My Show"
+        poster="/poster.jpg"
+        fanart="/fanart.jpg"
+        to="/series/1"
+      />,
+    );
+    const image = screen.getByRole("img", { name: "My Show" });
+    expect(image).toHaveAttribute("src", "/poster.jpg");
+    fireEvent.error(image);
+    expect(image).toHaveAttribute("src", "/fanart.jpg");
+    fireEvent.error(image);
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "My Show" })).toBeInTheDocument();
+  });
+
+  it("exposes the poster as a selectable target for the guided setup", async () => {
+    const onChange = vitest.fn();
+    customRender(
+      <PosterCard
+        title="My Show"
+        to="/series/1"
+        selection={{ checked: false, onChange }}
+      />,
+    );
+    const button = screen.getByRole("button", { name: "Select My Show" });
+    expect(button).toHaveAttribute("data-onboarding", "media-checkbox");
+    await userEvent.click(button);
+    expect(onChange).toHaveBeenCalledOnce();
+  });
+
   it("renders header, actions and overlay content", async () => {
     const onEdit = vitest.fn();
 

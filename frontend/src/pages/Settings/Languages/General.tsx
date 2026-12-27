@@ -32,12 +32,7 @@ const SettingsLanguagesGeneralView: FunctionComponent = () => {
           These languages are available for translation and language profiles.
         </Message>
       </Section>
-      <Section
-        header="File naming"
-        collapsible
-        defaultCollapsed
-        summary="Single-language players"
-      >
+      <Section advanced header="File naming" summary="Single-language players">
         <Check
           label="Single Language"
           settingKey="settings-general-single_language"
@@ -52,7 +47,7 @@ const SettingsLanguagesGeneralView: FunctionComponent = () => {
           Results may vary.
         </Message>
       </Section>
-      <Section header="Embedded Tracks Language">
+      <Section advanced header="Embedded Tracks Language">
         <Check
           label="Deep analyze media file to get audio tracks language."
           settingKey="settings-general-parse_embedded_audio_track"

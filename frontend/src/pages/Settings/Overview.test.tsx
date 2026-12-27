@@ -27,7 +27,7 @@ vi.mock("@/apis/hooks", async (importOriginal) => ({
 
 it("links to real setup pages and lets people find advanced options by task", async () => {
   customRender(<Overview />);
-  expect(screen.getByText("Set up Sonarr").closest("a")).toHaveAttribute(
+  expect(screen.getByText("Sonarr").closest("a")).toHaveAttribute(
     "href",
     "/settings/library/sonarr",
   );
@@ -35,20 +35,25 @@ it("links to real setup pages and lets people find advanced options by task", as
   const search = screen.getByRole("textbox", { name: "Find a setting" });
   await userEvent.type(search, "gemini");
   expect(screen.getByText("1 matching page")).toBeInTheDocument();
-  expect(screen.getByText("AI translation").closest("a")).toHaveAttribute(
+  expect(screen.getByText("Translation provider").closest("a")).toHaveAttribute(
     "href",
-    "/settings/providers/translation",
+    "/settings/ai/provider",
   );
   await userEvent.clear(search);
   await userEvent.type(search, "proxy");
-  expect(
-    screen.getByText("Application and security").closest("a"),
-  ).toHaveAttribute("href", "/settings/application/general");
+  expect(screen.getByText("Access & security").closest("a")).toHaveAttribute(
+    "href",
+    "/settings/system/general?advanced=1",
+  );
 });
 
 it("offers the desktop workflow without requiring a connected media service", async () => {
   customRender(<Overview />);
-  const toggle = screen.getByRole("button", { name: "Use a folder instead" });
+  expect(screen.getByRole("link", { name: "Scan a folder" })).toHaveAttribute(
+    "href",
+    "/folders",
+  );
+  const toggle = screen.getByRole("button", { name: "Windows desktop app" });
   expect(toggle).toHaveAttribute("aria-expanded", "false");
   await userEvent.click(toggle);
   expect(toggle).toHaveAttribute("aria-expanded", "true");

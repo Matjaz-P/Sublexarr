@@ -94,6 +94,34 @@ describe("SettingsProvidersSubtitlesView", () => {
     expect(modalScope.getByRole("switch", { name: "VIP" })).toBeInTheDocument();
   });
 
+  it("omits retired providers from the add menu", async () => {
+    renderPage();
+    await userEvent.click(getEnabledProviderAddButton());
+    const modal = within(await screen.findByRole("dialog"));
+    await userEvent.click(
+      modal.getByPlaceholderText("Click to Select a Provider"),
+    );
+    expect(
+      screen.getByRole("option", { hidden: true, name: /SubDL/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("option", { hidden: true, name: /BSplayer/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps an existing retired provider removable", async () => {
+    renderPage({
+      general: { ...baseSettings.general, enabled_providers: ["bsplayer"] },
+    });
+    await userEvent.click(screen.getByRole("button", { name: /BSplayer/i }));
+    const modal = within(await screen.findByRole("dialog"));
+    expect(modal.getByRole("button", { name: "Enable" })).toBeDisabled();
+    await userEvent.click(modal.getByRole("button", { name: "Disable" }));
+    expect(
+      screen.queryByRole("button", { name: /BSplayer/i }),
+    ).not.toBeInTheDocument();
+  });
+
   it("should add a new provider from the modal", async () => {
     renderPage();
 

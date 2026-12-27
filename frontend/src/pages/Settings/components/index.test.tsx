@@ -59,7 +59,7 @@ describe("Settings test buttons", () => {
     expect(urlTest).toHaveBeenCalledWith("http", "127.0.0.1:8989/sonarr/", {
       apikey: "abc123",
     });
-    await screen.findByRole("button", { name: "Version: 3.0" });
+    await screen.findByText(/Connected to Sonarr 3.0/);
   });
 
   it("ProviderTestButton tests the provider URL and shows the version", async () => {
@@ -108,8 +108,8 @@ describe("Settings test buttons", () => {
   it("URLTestButton shows an error when the test fails", async () => {
     const urlTest = vitest.fn().mockResolvedValue({
       status: false,
-      error: "Connection failed",
-      code: 500,
+      error: "Connection failed /api?apikey=abc123",
+      code: 401,
     });
     vi.spyOn(api.utils, "urlTest").mockImplementation(urlTest);
 
@@ -121,7 +121,10 @@ describe("Settings test buttons", () => {
     const button = screen.getByRole("button", { name: "Test" });
     await userEvent.click(button);
 
-    await screen.findByRole("button", { name: "Connection failed" });
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Sonarr denied access",
+    );
+    expect(screen.queryByText(/abc123/)).not.toBeInTheDocument();
   });
 
   it("URLTestButton does nothing when required fields are missing", async () => {

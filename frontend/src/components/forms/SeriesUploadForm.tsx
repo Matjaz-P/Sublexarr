@@ -22,6 +22,7 @@ import {
   useEpisodeSubtitleModification,
   useSubtitleInfos,
 } from "@/apis/hooks";
+import { useLanguages } from "@/apis/hooks/languages";
 import { subtitlesTypeOptions } from "@/components/forms/uploadFormSelectorTypes";
 import { Action, Selector } from "@/components/inputs";
 import { AppColumnDef as ColumnDef } from "@/components/tables/features";
@@ -34,6 +35,7 @@ import {
   useLanguageProfileBy,
   useProfileItemsToLanguages,
 } from "@/utilities/languages";
+import { useSubtitleWriteGuard } from "./useSubtitleWriteGuard";
 
 type SubtitleFile = {
   file: File;
@@ -61,14 +63,14 @@ const validator = (file: SubtitleFile): SubtitleValidateResult => {
       messages: "Episode is not selected",
     };
   } else {
-    const { subtitles } = file.episode;
-    const existing = subtitles.find(
+    const { subtitles, hiddenSubtitles } = file.episode;
+    const existing = [...subtitles, ...(hiddenSubtitles ?? [])].find(
       (v) => v.code2 === file.language?.code2 && isString(v.path),
     );
     if (existing !== undefined) {
       return {
         state: "warning",
-        messages: "Override existing subtitle",
+        messages: "A subtitle file already exists in this language.",
       };
     }
   }
@@ -80,16 +82,21 @@ const validator = (file: SubtitleFile): SubtitleValidateResult => {
 
 interface Props {
   files: File[];
+  target?: Language.Info;
   series: Item.Series;
+  selectedEpisode?: Item.Episode;
   onComplete?: VoidFunction;
 }
 
 const SeriesUploadForm: FunctionComponent<Props> = ({
   series,
+  selectedEpisode,
   files,
   onComplete,
+  target,
 }) => {
   const modals = useModals();
+  const { check, confirmation } = useSubtitleWriteGuard("Upload");
   const episodes = useEpisodesBySeriesId(series.sonarrSeriesId);
   const episodeOptions = useSelectorOptions(
     episodes.data ?? [],
@@ -99,15 +106,16 @@ const SeriesUploadForm: FunctionComponent<Props> = ({
 
   const profile = useLanguageProfileBy(series.profileId);
   const languages = useProfileItemsToLanguages(profile);
+  const { data: all } = useLanguages();
   const languageOptions = useSelectorOptions(
-    uniqBy(languages, "code2"),
+    uniqBy([...languages, ...(all ?? [])], "code2"),
     (v) => v.name,
     (v) => v.code2,
   );
 
   const defaultLanguage = useMemo(
-    () => (languages.length > 0 ? languages[0] : null),
-    [languages],
+    () => target ?? languages[0] ?? null,
+    [languages, target],
   );
 
   const form = useForm({
@@ -118,7 +126,7 @@ const SeriesUploadForm: FunctionComponent<Props> = ({
           language: defaultLanguage,
           forced: defaultLanguage?.forced ?? false,
           hi: defaultLanguage?.hi ?? false,
-          episode: null,
+          episode: selectedEpisode ?? null,
         }))
         .map<SubtitleFile>((file) => ({
           ...file,
@@ -155,7 +163,7 @@ const SeriesUploadForm: FunctionComponent<Props> = ({
 
   // Auto assign episode if available
   useEffect(() => {
-    if (infos.data !== undefined) {
+    if (!selectedEpisode && infos.data !== undefined) {
       action.update((item) => {
         const info = infos.data.find((v) => v.filename === item.file.name);
         if (info) {
@@ -167,7 +175,7 @@ const SeriesUploadForm: FunctionComponent<Props> = ({
         return item;
       });
     }
-  }, [action, episodes.data, infos.data]);
+  }, [action, episodes.data, infos.data, selectedEpisode]);
 
   const ValidateResultCell = ({
     validateResult,
@@ -327,6 +335,7 @@ const SeriesUploadForm: FunctionComponent<Props> = ({
           return (
             <Selector
               {...episodeOptions}
+              disabled={!!selectedEpisode}
               searchable
               className="table-select"
               value={original.episode}
@@ -351,7 +360,7 @@ const SeriesUploadForm: FunctionComponent<Props> = ({
         },
       },
     ],
-    [action, episodeOptions, languageOptions],
+    [action, episodeOptions, languageOptions, selectedEpisode],
   );
 
   const { upload } = useEpisodeSubtitleModification();
@@ -359,36 +368,46 @@ const SeriesUploadForm: FunctionComponent<Props> = ({
   return (
     <form
       onSubmit={form.onSubmit(({ files }) => {
-        const { sonarrSeriesId: seriesId } = series;
+        check(
+          files.flatMap(({ language, hi, forced, episode }) =>
+            language && episode
+              ? [{ item: episode, language: language.code2, hi, forced }]
+              : [],
+          ),
+          () => {
+            const { sonarrSeriesId: seriesId } = series;
 
-        for (const value of files) {
-          const { file, hi, forced, language, episode } = value;
+            for (const value of files) {
+              const { file, hi, forced, language, episode } = value;
 
-          if (language === null || episode === null) {
-            throw new Error(
-              "Invalid language or episode. This shouldn't happen, please report this bug.",
-            );
-          }
+              if (language === null || episode === null) {
+                throw new Error(
+                  "Invalid language or episode. This shouldn't happen, please report this bug.",
+                );
+              }
 
-          const { code2 } = language;
-          const { sonarrEpisodeId: episodeId } = episode;
+              const { code2 } = language;
+              const { sonarrEpisodeId: episodeId } = episode;
 
-          upload.mutate({
-            seriesId,
-            episodeId,
-            form: {
-              file,
-              language: code2,
-              hi,
-              forced,
-            },
-          });
-        }
+              upload.mutate({
+                seriesId,
+                episodeId,
+                form: {
+                  file,
+                  language: code2,
+                  hi,
+                  forced,
+                },
+              });
+            }
 
-        onComplete?.();
-        modals.closeSelf();
+            onComplete?.();
+            modals.closeSelf();
+          },
+        );
       })}
     >
+      {confirmation}
       <Stack className="table-long-break">
         <SimpleTable columns={columns} data={form.values.files}></SimpleTable>
         <Divider></Divider>

@@ -1,6 +1,6 @@
 import { http, HttpResponse } from "msw/http";
 import { describe, it } from "vitest";
-import { customRender, screen } from "@/tests";
+import { customRender, fireEvent, screen } from "@/tests";
 import server from "@/tests/mocks/node";
 import ItemOverview from "./ItemOverview";
 
@@ -36,7 +36,7 @@ const rawItem = (
 });
 
 describe("ItemOverview", () => {
-  it("should render without crashing", () => {
+  it("keeps the title visible without reserving space for absent or failed artwork", () => {
     server.use(
       http.get("/api/system/languages/profiles", () => {
         return HttpResponse.json([]);
@@ -47,9 +47,15 @@ describe("ItemOverview", () => {
     );
 
     const item = createMinimalItem();
-    customRender(<ItemOverview item={item} />);
+    const { rerender } = customRender(<ItemOverview item={item} />);
 
     expect(screen.getByText("Test Movie")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("img", { name: "Test Movie poster" }),
+    ).not.toBeInTheDocument();
+    rerender(<ItemOverview item={{ ...item, poster: "/unavailable.jpg" }} />);
+    fireEvent.error(screen.getByAltText("Test Movie poster"));
+    expect(screen.queryByAltText("Test Movie poster")).not.toBeInTheDocument();
   });
 
   it("should show an enhanced profile as its rules expression", async () => {

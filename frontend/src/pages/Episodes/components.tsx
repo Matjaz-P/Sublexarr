@@ -1,5 +1,5 @@
 import { FunctionComponent, useMemo, useState } from "react";
-import { Badge, MantineColor } from "@mantine/core";
+import { Badge, Button, Group, Stack, Text } from "@mantine/core";
 import { useEpisodeSubtitleModification } from "@/apis/hooks";
 import Language from "@/components/bazarr/Language";
 import SubtitleToolsMenu from "@/components/SubtitleToolsMenu";
@@ -10,6 +10,8 @@ interface Props {
   episodeId: number;
   mediaTitle?: string;
   missing?: boolean;
+  onSearch?: VoidFunction;
+  disabled?: boolean;
   subtitle: Subtitle;
 }
 
@@ -18,23 +20,15 @@ export const Subtitle: FunctionComponent<Props> = ({
   episodeId,
   mediaTitle,
   missing = false,
+  onSearch,
+  disabled,
   subtitle,
 }) => {
-  const { remove, download } = useEpisodeSubtitleModification();
+  const { remove } = useEpisodeSubtitleModification();
 
   const [opened, setOpen] = useState(false);
 
   const isEmbedded = subtitle.path === null;
-
-  const variant: MantineColor | undefined = useMemo(() => {
-    if (opened && !isEmbedded) {
-      return "highlight";
-    } else if (missing) {
-      return "warning";
-    } else if (isEmbedded) {
-      return "disabled";
-    }
-  }, [isEmbedded, missing, opened]);
 
   const selections = useMemo<FormType.ModifySubtitle[]>(() => {
     const list: FormType.ModifySubtitle[] = [];
@@ -64,6 +58,23 @@ export const Subtitle: FunctionComponent<Props> = ({
     mediaTitle,
   ]);
 
+  if (missing)
+    return (
+      <Button
+        type="button"
+        size="compact-xs"
+        disabled={disabled}
+        color="orange"
+        tt="none"
+        variant="light"
+        style={{ cursor: "pointer" }}
+        aria-label={`Find ${subtitle.name} subtitles`}
+        onClick={onSearch}
+      >
+        <Language.Text span value={subtitle} long />
+      </Button>
+    );
+
   return (
     <SubtitleToolsMenu
       menu={{
@@ -73,17 +84,7 @@ export const Subtitle: FunctionComponent<Props> = ({
       }}
       selections={selections}
       onAction={async (action) => {
-        if (action === "search") {
-          await download.mutateAsync({
-            seriesId,
-            episodeId,
-            form: {
-              language: subtitle.code2,
-              hi: subtitle.hi,
-              forced: subtitle.forced,
-            },
-          });
-        } else if (action === "delete" && subtitle.path) {
+        if (action === "delete" && subtitle.path) {
           await remove.mutateAsync({
             seriesId,
             episodeId,
@@ -97,9 +98,93 @@ export const Subtitle: FunctionComponent<Props> = ({
         }
       }}
     >
-      <Badge variant={variant}>
-        <Language.Text value={subtitle} long={false}></Language.Text>
+      <Badge
+        variant={opened ? "highlight" : isEmbedded ? "light" : "filled"}
+        color={isEmbedded ? "blue" : "teal"}
+        tt="none"
+      >
+        <Language.Text span value={subtitle} long /> ·{" "}
+        {isEmbedded ? "Embedded" : "File"}
       </Badge>
     </SubtitleToolsMenu>
+  );
+};
+
+interface StatusProps {
+  episode: Item.Episode;
+  hasProfile: boolean;
+  showAll?: boolean;
+  disabled?: boolean;
+  onSearch: (episode: Item.Episode, language: string) => void;
+}
+
+export const EpisodeSubtitles = ({
+  episode,
+  hasProfile,
+  showAll,
+  disabled,
+  onSearch,
+}: StatusProps) => {
+  const [revealed, setRevealed] = useState(false);
+  const hidden = episode.hiddenSubtitles ?? [];
+  const available =
+    showAll || revealed ? [...episode.subtitles, ...hidden] : episode.subtitles;
+  const props = {
+    seriesId: episode.sonarrSeriesId,
+    episodeId: episode.sonarrEpisodeId,
+    mediaTitle: episode.title,
+  };
+  return (
+    <Stack gap={4}>
+      <Group gap={6}>
+        <Text size="xs" fw={600}>
+          Available
+        </Text>
+        {available.map((track, index) => (
+          <Subtitle
+            key={[track.id, track.code2, index].join("-")}
+            {...props}
+            subtitle={track}
+          />
+        ))}
+        {!available.length && !hidden.length && (
+          <Text size="xs" c="dimmed">
+            None detected
+          </Text>
+        )}
+        {!showAll && !!hidden.length && (
+          <Button
+            size="compact-xs"
+            variant="subtle"
+            aria-expanded={revealed}
+            onClick={() => setRevealed(!revealed)}
+          >
+            {revealed
+              ? "Hide extra tracks"
+              : "+" + hidden.length + " hidden by profile"}
+          </Button>
+        )}
+      </Group>
+      <Group gap={6}>
+        <Text size="xs" fw={600}>
+          Wanted by profile
+        </Text>
+        {episode.missingSubtitles.map((track, index) => (
+          <Subtitle
+            key={[track.code2, index].join("-")}
+            {...props}
+            missing
+            disabled={disabled}
+            subtitle={track}
+            onSearch={() => onSearch(episode, track.code2)}
+          />
+        ))}
+        {!episode.missingSubtitles.length && (
+          <Text size="xs" c="dimmed">
+            {hasProfile ? "None" : "No profile"}
+          </Text>
+        )}
+      </Group>
+    </Stack>
   );
 };

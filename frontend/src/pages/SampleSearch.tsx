@@ -63,6 +63,7 @@ const SampleSearch = () => {
           Download only selects a sample here.
         </Text>
         <ManualSearchView
+          preview
           item={example}
           query={useSamples}
           download={async (_, row) =>

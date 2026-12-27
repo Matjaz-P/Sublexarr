@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { AppColumnDef as ColumnDef } from "@/components/tables/features";
 import { customRender, screen } from "@/tests";
@@ -20,7 +21,7 @@ const data: Item[] = [
 ];
 
 describe("GroupTable", () => {
-  it("renders rows grouped by the configured column", () => {
+  it("renders rows grouped by the configured column", async () => {
     customRender(
       <GroupTable
         data={data}
@@ -31,5 +32,11 @@ describe("GroupTable", () => {
 
     expect(screen.getByText("Group A")).toBeInTheDocument();
     expect(screen.getByText("Group B")).toBeInTheDocument();
+    const first = screen.getByRole("button", { name: "Group A" });
+    expect(first).toHaveAttribute("aria-expanded", "false");
+    first.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(first).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("2")).toBeInTheDocument();
   });
 });

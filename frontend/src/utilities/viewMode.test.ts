@@ -7,22 +7,22 @@ describe("useViewMode", () => {
     window.localStorage.clear();
   });
 
-  it("defaults to table view", () => {
+  it("defaults to poster view", () => {
     const { result } = renderHook(() => useViewMode("test-view-mode"));
 
-    expect(result.current[0]).toBe("table");
+    expect(result.current[0]).toBe("poster");
   });
 
   it("persists the selection to localStorage", () => {
     const { result } = renderHook(() => useViewMode("test-view-mode"));
 
     act(() => {
-      result.current[1]("poster");
+      result.current[1]("table");
     });
 
-    expect(result.current[0]).toBe("poster");
+    expect(result.current[0]).toBe("table");
     expect(window.localStorage.getItem("test-view-mode")).toBe(
-      JSON.stringify("poster"),
+      JSON.stringify("table"),
     );
   });
 
@@ -43,10 +43,10 @@ describe("useViewMode", () => {
     );
 
     act(() => {
-      seriesResult.current[1]("poster");
+      seriesResult.current[1]("table");
     });
 
-    expect(seriesResult.current[0]).toBe("poster");
-    expect(moviesResult.current[0]).toBe("table");
+    expect(seriesResult.current[0]).toBe("table");
+    expect(moviesResult.current[0]).toBe("poster");
   });
 });

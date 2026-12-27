@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import {
+  ActionIcon,
   Badge,
   Button,
   Container,
@@ -9,80 +10,72 @@ import {
   Stack,
   Text,
   TextInput,
+  ThemeIcon,
   Title,
 } from "@mantine/core";
 import { useDocumentTitle } from "@mantine/hooks";
 import {
-  faArrowRight,
   faChevronRight,
-  faClosedCaptioning,
-  faLanguage,
+  faFolderOpen,
   faMagnifyingGlass,
-  faServer,
-  faSliders,
   faWandMagicSparkles,
+  faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useLanguageProfiles, useSystemSettings } from "@/apis/hooks";
 import { useEnabledLanguages } from "@/utilities/languages";
+import { AdvancedToggle } from "./components/Advanced";
 import { translatorOption } from "./Providers/options";
+import { useAdvancedPreference } from "./utilities/advanced";
+import { categories } from "./navigation";
 import styles from "./Overview.module.scss";
 
 const directory = [
-  ["Sonarr", "library/sonarr", "series shows server connection paths"],
-  ["Radarr", "library/radarr", "movies films server connection paths"],
-  ["Jellyfin", "integrations/jellyfin", "refresh library"],
-  ["Plex", "integrations/plex", "refresh library webhook"],
-  [
-    "Subtitle languages",
-    "languages/general",
-    "enabled audio embedded tracks unknown selection",
-  ],
-  [
-    "Language profiles",
-    "languages/profiles",
-    "automatic wanted rules required languages forced tags",
-  ],
-  ["Language mappings", "languages/mappings", "variants region"],
-  ["Download providers", "providers/subtitles", "search sources opensubtitles"],
-  [
-    "AI translation",
-    "providers/translation",
-    "gemini openai claude api key fallback batch model target language",
-  ],
-  ["Provider protection", "providers/protection", "captcha"],
-  ["Metadata providers", "providers/metadata", "metadata"],
-  ["Provider options", "providers/advanced", "advanced"],
-  [
-    "Subtitle files",
-    "subtitles/files",
-    "location naming folder format srt pgs vobsub embedded ocr",
-  ],
-  [
-    "Search and upgrades",
-    "subtitles/search",
-    "minimum score matching performance",
-  ],
-  [
-    "Subtitle processing",
-    "subtitles/processing",
-    "timing sync whisper cleanup ffsubsync post processing",
-  ],
-  ["Notifications", "notifications", "alerts apprise"],
-  [
-    "Application and security",
-    "application/general",
-    "password jobs proxy port host cors webhook authentication",
-  ],
-  ["Appearance", "application/ui", "theme tour page size"],
-  ["Scheduling", "application/scheduler", "index scan backup frequency"],
-  ["Maintenance", "application/maintenance", "debug logging"],
-] as const;
+  {
+    title: "Scan a folder",
+    category: "Library",
+    to: "/folders",
+    keywords: "local standalone NAS media library missing subtitles",
+    advanced: false,
+    extra: "",
+  },
+  ...categories.flatMap((category) =>
+    category.pages.map((page) => ({
+      title: page.label,
+      category: category.label,
+      to: "/settings/" + category.path + "/" + page.path,
+      keywords: page.keywords,
+      advanced: !!page.advanced,
+      extra: page.advancedKeywords ?? "",
+    })),
+  ),
+];
+
+const findPages = (filter: string) => {
+  const words = filter.split(/\s+/);
+  return directory.flatMap((page) => {
+    const primary = [page.category, page.title, page.keywords]
+      .join(" ")
+      .toLowerCase();
+    const matches = (text: string) =>
+      words.every((word) => text.includes(word));
+    if (!matches(primary + " " + page.extra)) return [];
+    const reveal = !matches(primary);
+    return [
+      {
+        ...page,
+        advanced: page.advanced || reveal,
+        to: page.to + (reveal ? "?advanced=1" : ""),
+      },
+    ];
+  });
+};
 
 const SettingsOverview = () => {
   const { data: settings, isError } = useSystemSettings();
   const { data: languages } = useEnabledLanguages();
   const { data: profiles } = useLanguageProfiles();
+  const [advanced, setAdvanced] = useAdvancedPreference();
   const [query, setQuery] = useState("");
   const [desktopOpen, setDesktopOpen] = useState(false);
   useDocumentTitle(
@@ -102,76 +95,78 @@ const SettingsOverview = () => {
   )?.label;
   const target = languages.find((l) => l.code2 === translator.preferred_target);
   const sourceCount = general.enabled_providers?.length ?? 0;
-  const rows = [
-    {
-      title: "Subtitle languages",
-      icon: faClosedCaptioning,
-      path: "languages/general",
-      description:
-        languages.map((l) => l.name).join(", ") ||
-        "Choose the languages you want to use",
-    },
-    {
-      title: "Language profiles",
-      icon: faSliders,
-      path: "languages/profiles",
-      description: profiles?.length
-        ? profiles.map((p) => p.name).join(", ")
-        : "Choose what to look for automatically",
-    },
-    {
-      title: "Download providers",
-      icon: faServer,
-      path: "providers/subtitles",
-      description: sourceCount
-        ? `${sourceCount} enabled`
-        : "Choose where to search for subtitles",
-    },
-    {
-      title: "AI translation",
-      icon: faLanguage,
-      path: "providers/translation",
-      description: [
-        provider,
-        target?.name || "Choose a target",
-        translator.translator_type === "gemini" &&
-        !translator.gemini_keys?.length
-          ? "Add an API key"
-          : translator.translate_fallback_enabled
-            ? "Automatic fallback"
-            : "Manual only",
+  const needsKey =
+    (translator.translator_type === "gemini" &&
+      !translator.gemini_keys?.some((key) => key.trim())) ||
+    (translator.translator_type === "openai" &&
+      !translator.openai_cloud_api_key?.trim()) ||
+    (translator.translator_type === "claude" &&
+      !translator.claude_api_key?.trim());
+  const summaries: Record<string, string> = {
+    library:
+      categories
+        .find((category) => category.path === "library")
+        ?.pages.filter((page) => page.status && general[page.status])
+        .map((page) => page.label)
+        .join(" · ") || "No apps enabled",
+    subtitles:
+      [
+        languages.map((language) => language.name).join(", "),
+        profiles?.map((profile) => profile.name).join(", "),
       ]
         .filter(Boolean)
-        .join(" · "),
-    },
-    {
-      title: "Files and playback",
-      icon: faWandMagicSparkles,
-      path: "subtitles/files",
-      description:
-        general.subfolder === "current"
-          ? "Save next to the video"
-          : general.subfolder_custom || "Choose where to save subtitles",
-    },
-  ];
+        .join(" · ") || "No languages selected",
+    providers: sourceCount ? sourceCount + " enabled" : "No sources enabled",
+    ai: [
+      provider,
+      target?.name || "Choose a target",
+      needsKey
+        ? "Add an API key"
+        : translator.translate_fallback_enabled
+          ? "Automatic fallback"
+          : "Manual only",
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  };
   const filter = query.trim().toLowerCase();
-  const results = directory.filter(([title, , keywords]) =>
-    filter
-      .split(/\s+/)
-      .every((word) => (title + " " + keywords).toLowerCase().includes(word)),
-  );
+  const results = findPages(filter);
   return (
-    <Container size="md" py="xl" px="lg">
+    <Container size="lg" py="xl" px="lg">
       <Stack gap="lg">
         <Group justify="space-between">
           <Title order={2}>Settings</Title>
+          <Button
+            component={Link}
+            to="/settings/setup"
+            variant="light"
+            leftSection={<FontAwesomeIcon icon={faWandMagicSparkles} />}
+          >
+            Guided setup
+          </Button>
+        </Group>
+        <Group justify="space-between">
           <TextInput
+            flex="1 1 16rem"
             aria-label="Find a setting"
-            placeholder="Find a setting"
+            placeholder="Find a setting, including advanced options"
             value={query}
             onChange={(e) => setQuery(e.currentTarget.value)}
             leftSection={<FontAwesomeIcon icon={faMagnifyingGlass} />}
+            rightSection={
+              query && (
+                <ActionIcon
+                  aria-label="Clear search"
+                  variant="subtle"
+                  color="gray"
+                  onClick={() => setQuery("")}
+                >
+                  <FontAwesomeIcon icon={faXmark} />
+                </ActionIcon>
+              )
+            }
           />
+          <AdvancedToggle checked={advanced} onChange={setAdvanced} />
         </Group>
         {filter ? (
           <section aria-label="Settings search results">
@@ -180,120 +175,102 @@ const SettingsOverview = () => {
                 ? `${results.length} matching ${results.length === 1 ? "page" : "pages"}`
                 : "No match. Try “sync”, “Gemini” or “folder”."}
             </Text>
-            {results.map(([title, path]) => (
-              <Link className={styles.row} key={path} to={`/settings/${path}`}>
-                <Text fw={500} flex={1}>
-                  {title}
-                </Text>
+            {results.map(({ title, to, category, advanced }) => (
+              <Link className={styles.row} key={to} to={to}>
+                <div className={styles.copy}>
+                  <Text size="xs" c="dimmed">
+                    {category}
+                  </Text>
+                  <Text fw={500}>{title}</Text>
+                </div>
+                {advanced && <Badge variant="light">Advanced</Badge>}
                 <FontAwesomeIcon icon={faChevronRight} size="xs" />
               </Link>
             ))}
           </section>
         ) : (
           <>
-            <section className={styles.library}>
-              <Group gap="sm">
-                <Title order={4}>Media library</Title>
-                {general.use_sonarr && (
-                  <Badge variant="light">Sonarr enabled</Badge>
-                )}
-                {general.use_radarr && (
-                  <Badge variant="light">Radarr enabled</Badge>
-                )}
-              </Group>
-              <Text c="dimmed" size="sm" mt={4}>
-                {connected
-                  ? "Manage connections and the paths used to find your files."
-                  : "Connect Sonarr for TV shows or Radarr for movies. You can use either one or both."}
-              </Text>
-              <Group mt="md" gap="xs">
-                <Button
-                  component={Link}
-                  to="/settings/library/sonarr"
-                  variant={connected ? "light" : "filled"}
-                  rightSection={<FontAwesomeIcon icon={faArrowRight} />}
-                >
-                  {general.use_sonarr ? "Manage Sonarr" : "Set up Sonarr"}
-                </Button>
-                <Button
-                  component={Link}
-                  to="/settings/library/radarr"
-                  variant={connected ? "light" : "filled"}
-                  rightSection={<FontAwesomeIcon icon={faArrowRight} />}
-                >
-                  {general.use_radarr ? "Manage Radarr" : "Set up Radarr"}
-                </Button>
-                {import.meta.env.VITE_SUBLEXARR_SAMPLE === "true" && (
-                  <Button component={Link} to="/sample-search" variant="subtle">
-                    Try sample search
-                  </Button>
-                )}
-                {!connected && (
-                  <Button
-                    variant="subtle"
-                    aria-expanded={desktopOpen}
-                    aria-controls="folder-setup"
-                    onClick={() => setDesktopOpen((open) => !open)}
-                  >
-                    Use a folder instead
-                  </Button>
-                )}
-              </Group>
-              {!connected && (
-                <Stack
-                  id="folder-setup"
-                  display={desktopOpen ? undefined : "none"}
-                  mt="md"
-                  gap={4}
-                >
-                  <Text fw={600}>Sublexarr Desktop for Windows</Text>
-                  <Text size="sm">
-                    Open Sublexarr-Organizer.exe on the PC that can access your
-                    files. Choose a local or NAS folder. Use Find Slovenian
-                    subtitles to check English tracks, or Organize files to
-                    match and convert existing subtitles.
+            <div className={styles.grid}>
+              {categories.map(({ path, label, icon, description, pages }) => (
+                <section key={path} className={styles.card} aria-label={label}>
+                  <Link className={styles.heading} to={"/settings/" + path}>
+                    <ThemeIcon size="lg" variant="light" radius="md">
+                      <FontAwesomeIcon icon={icon} />
+                    </ThemeIcon>
+                    <Title order={4} flex={1}>
+                      {label}
+                    </Title>
+                    <FontAwesomeIcon icon={faChevronRight} size="xs" />
+                  </Link>
+                  <Text size="sm" c="dimmed" mt="xs">
+                    {description}
                   </Text>
-                  <Text size="sm" c="dimmed">
-                    Scanning and OCR are local. Only confirmed translations send
-                    dialogue to Gemini. The desktop app uses its own key.
-                  </Text>
-                </Stack>
-              )}
-            </section>
-            <section aria-label="Subtitle settings">
-              <Title order={4} mb="xs">
-                Subtitle settings
-              </Title>
-              {rows.map(({ title, path, description, icon }) => (
-                <Link
-                  className={styles.row}
-                  to={`/settings/${path}`}
-                  key={path}
-                >
-                  <FontAwesomeIcon icon={icon} className={styles.icon} />
-                  <div className={styles.copy}>
-                    <Text fw={500}>{title}</Text>
-                    <Text size="sm" c="dimmed" truncate>
-                      {description}
+                  {summaries[path] && (
+                    <Text size="sm" mt="xs" truncate title={summaries[path]}>
+                      {summaries[path]}
                     </Text>
-                  </div>
-                  <FontAwesomeIcon icon={faChevronRight} size="xs" />
-                </Link>
+                  )}
+                  <Group className={styles.links} gap="xs">
+                    {path === "library" && (
+                      <Link to="/folders">
+                        <FontAwesomeIcon icon={faFolderOpen} /> Scan a folder
+                      </Link>
+                    )}
+                    {pages
+                      .filter((page) => advanced || !page.advanced)
+                      .map((page) => (
+                        <Link
+                          key={page.path}
+                          to={"/settings/" + path + "/" + page.path}
+                        >
+                          {page.label}
+                        </Link>
+                      ))}
+                  </Group>
+                </section>
               ))}
-            </section>
-            <Group gap="lg" className={styles.links}>
-              <Link to="/settings/integrations/jellyfin">Jellyfin</Link>
-              <Link to="/settings/integrations/plex">Plex</Link>
-              <Link to="/settings/application/general">
-                Access and security
-              </Link>
-              <Link to="/settings/application/ui">Appearance</Link>
+            </div>
+            <Group gap="md">
+              {import.meta.env.VITE_SUBLEXARR_SAMPLE === "true" && (
+                <Button component={Link} to="/sample-search" variant="subtle">
+                  Try sample search
+                </Button>
+              )}
+              {!connected && (
+                <Button
+                  variant="subtle"
+                  aria-expanded={desktopOpen}
+                  aria-controls="folder-setup"
+                  onClick={() => setDesktopOpen((open) => !open)}
+                >
+                  Windows desktop app
+                </Button>
+              )}
             </Group>
+            {!connected && (
+              <Stack
+                id="folder-setup"
+                display={desktopOpen ? undefined : "none"}
+                mt="md"
+                gap={4}
+              >
+                <Text fw={600}>Sublexarr Desktop for Windows</Text>
+                <Text size="sm">
+                  Open Sublexarr-Organizer.exe on the PC that can access your
+                  files. Choose a local or NAS folder. Use Find Slovenian
+                  subtitles to check English tracks, or Organize files to match
+                  and convert existing subtitles.
+                </Text>
+                <Text size="sm" c="dimmed">
+                  Scanning and OCR are local. Only confirmed translations send
+                  dialogue to Gemini. The desktop app uses its own key.
+                </Text>
+              </Stack>
+            )}
           </>
         )}
       </Stack>
     </Container>
   );
 };
-
 export default SettingsOverview;

@@ -1,4 +1,4 @@
-import { FunctionComponent, useMemo } from "react";
+import { FunctionComponent, useContext, useMemo } from "react";
 import {
   Accordion,
   Badge,
@@ -9,12 +9,15 @@ import {
   TextInput,
 } from "@mantine/core";
 import ChipInput from "@/components/inputs/ChipInput";
+import { AdvancedContext } from "@/pages/Settings/utilities/advanced";
 
 export interface AdvancedSettingsProps {
   tag: string | undefined;
   mustContain: string[];
   mustNotContain: string[];
   originalFormat: boolean;
+  autoTranslateFirst?: boolean;
+  onAutoTranslateFirstChange: (value: boolean) => void;
   tagError?: string;
   onTagChange: (tag: string | undefined) => void;
   onMustContainChange: (values: string[]) => void;
@@ -31,6 +34,8 @@ const AdvancedSettings: FunctionComponent<AdvancedSettingsProps> = ({
   onMustContainChange,
   onMustNotContainChange,
   onOriginalFormatChange,
+  autoTranslateFirst,
+  onAutoTranslateFirstChange,
   onTagChange,
   originalFormat,
   tag,
@@ -55,11 +60,22 @@ const AdvancedSettings: FunctionComponent<AdvancedSettingsProps> = ({
       parts.push("original format");
     }
 
+    if (autoTranslateFirst) parts.push("automatic translation first");
     return parts.join(", ");
-  }, [mustContain, mustNotContain, originalFormat, tag]);
+  }, [mustContain, mustNotContain, originalFormat, tag, autoTranslateFirst]);
 
   const activeCount =
     activeSummary.length > 0 ? activeSummary.split(", ").length : 0;
+
+  const advanced = useContext(AdvancedContext);
+  if (!advanced && !tagError) {
+    return activeCount ? (
+      <Text size="sm" c="dimmed">
+        Advanced rules in use · {activeSummary}. Turn on Show Advanced to edit
+        them.
+      </Text>
+    ) : null;
+  }
 
   return (
     <Accordion variant="separated" chevronPosition="right">
@@ -81,6 +97,14 @@ const AdvancedSettings: FunctionComponent<AdvancedSettingsProps> = ({
         </Accordion.Control>
         <Accordion.Panel>
           <Stack gap="sm">
+            <Switch
+              label="Translate local subtitles before searching providers"
+              description="For automatic searches, use a matching source file or embedded track first. Requires translation fallback in Settings → AI Integration. Can send text and spend credits without asking each time."
+              checked={autoTranslateFirst ?? false}
+              onChange={(event) =>
+                onAutoTranslateFirstChange(event.currentTarget.checked)
+              }
+            />
             <TextInput
               id="profile-tag"
               label="Tag"

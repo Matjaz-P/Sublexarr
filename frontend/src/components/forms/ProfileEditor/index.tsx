@@ -6,12 +6,15 @@ import {
   useRef,
   useState,
 } from "react";
+import { Link } from "react-router";
 import {
   Alert,
+  Anchor,
   Button,
   Grid,
   Group,
   Stack,
+  Switch,
   Text,
   TextInput,
   Title,
@@ -424,6 +427,17 @@ const ProfileEditor: FunctionComponent<ProfileEditorProps> = ({
               )}
             </section>
 
+            <Switch
+              label="Open translation first"
+              checked={draft.preferTranslation ?? false}
+              description="Use your configured translator by default when you open Subtitles. You can still search or upload. Each translation needs your confirmation."
+              onChange={(event) =>
+                controller.setPreferTranslation(event.currentTarget.checked)
+              }
+            />
+            <Anchor component={Link} to="/settings/ai/provider" size="sm">
+              Configure AI Integration
+            </Anchor>
             <SearchCompletion
               isEnhanced={isEnhanced}
               cutoff={draft.cutoff}
@@ -440,6 +454,8 @@ const ProfileEditor: FunctionComponent<ProfileEditorProps> = ({
               mustContain={draft.mustContain}
               mustNotContain={draft.mustNotContain}
               originalFormat={draft.originalFormat}
+              autoTranslateFirst={draft.autoTranslateFirst}
+              onAutoTranslateFirstChange={controller.setAutoTranslateFirst}
               tagError={tagError}
               onTagChange={controller.setTag}
               onMustContainChange={controller.setMustContain}

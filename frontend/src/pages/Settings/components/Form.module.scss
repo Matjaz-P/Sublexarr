@@ -1,0 +1,25 @@
+.section,
+.save {
+  border-radius: var(--mantine-radius-md);
+  border: 1px solid var(--mantine-color-default-border);
+  background: light-dark(
+    var(--mantine-color-white),
+    var(--mantine-color-dark-6)
+  );
+  padding: var(--mantine-spacing-lg);
+  margin-bottom: var(--mantine-spacing-md);
+}
+
+.save {
+  position: sticky;
+  bottom: 0.75rem;
+  z-index: 5;
+  box-shadow: var(--mantine-shadow-md);
+  padding: var(--mantine-spacing-sm);
+}
+
+@media (width <= 62em) {
+  .section {
+    padding: var(--mantine-spacing-sm);
+  }
+}

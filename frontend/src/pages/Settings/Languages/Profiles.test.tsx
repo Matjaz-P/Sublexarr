@@ -334,7 +334,9 @@ describe("SettingsLanguageProfilesView", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Edit" }));
 
-    expect(saveButton()).toBeDisabled();
+    expect(
+      screen.queryByRole("button", { name: /Save/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("should disable Apply until the draft changes", async () => {

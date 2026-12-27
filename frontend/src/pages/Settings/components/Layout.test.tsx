@@ -158,11 +158,13 @@ describe("Settings Layout", () => {
     vitest.clearAllMocks();
   });
 
-  it("renders children and disables Save when there are no staged changes", () => {
+  it("renders children and hides Save when there are no staged changes", () => {
     renderLayout(<Stager />);
 
     expect(screen.getByTestId("stage-button")).toBeDefined();
-    expect(screen.getByRole("button", { name: /Save/ })).toBeDisabled();
+    expect(
+      screen.queryByRole("button", { name: /Save/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("enables Save after a child stages a value", async () => {
@@ -173,10 +175,12 @@ describe("Settings Layout", () => {
     expect(screen.getByRole("button", { name: /Save/ })).toBeEnabled();
   });
 
-  it("disables Discard when there are no staged changes", () => {
+  it("hides Discard when there are no staged changes", () => {
     renderLayout(<Stager />);
 
-    expect(screen.getByRole("button", { name: /Discard/ })).toBeDisabled();
+    expect(
+      screen.queryByRole("button", { name: /Discard/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("clears staged changes when Discard is clicked", async () => {
@@ -187,8 +191,12 @@ describe("Settings Layout", () => {
 
     await userEvent.click(screen.getByRole("button", { name: /Discard/ }));
 
-    expect(screen.getByRole("button", { name: /Save/ })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /Discard/ })).toBeDisabled();
+    expect(
+      screen.queryByRole("button", { name: /Save/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Discard/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("submits staged settings when Save is clicked", async () => {
@@ -264,7 +272,9 @@ describe("Settings Layout", () => {
       </Layout>,
     );
 
-    expect(screen.getByRole("button", { name: /Save/ })).toBeDisabled();
+    expect(
+      screen.queryByRole("button", { name: /Save/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("preserves edits made after a save started", async () => {
@@ -345,7 +355,9 @@ describe("Settings Layout authentication changes", () => {
 
       succeedMutation(mutate);
 
-      expect(screen.getByRole("button", { name: /Save/ })).toBeDisabled();
+      expect(
+        screen.queryByRole("button", { name: /Save/ }),
+      ).not.toBeInTheDocument();
       expect(reload).toHaveBeenCalledTimes(1);
       expect(reload).toHaveReturnedWith(true);
     },
@@ -362,7 +374,9 @@ describe("Settings Layout authentication changes", () => {
       await userEvent.click(screen.getByRole("button", { name: /Save/ }));
       succeedMutation(mutate);
 
-      expect(screen.getByRole("button", { name: /Save/ })).toBeDisabled();
+      expect(
+        screen.queryByRole("button", { name: /Save/ }),
+      ).not.toBeInTheDocument();
       expect(reload).not.toHaveBeenCalled();
     },
   );
@@ -455,11 +469,15 @@ describe("Settings Layout with an active editor", () => {
     vitest.clearAllMocks();
   });
 
-  it("disables Save and Discard while an editor is active", () => {
+  it("hides Save and Discard while an editor is active", () => {
     renderEditorLayout({ isEditorActive: true });
 
-    expect(screen.getByRole("button", { name: /Save/ })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /Discard/ })).toBeDisabled();
+    expect(
+      screen.queryByRole("button", { name: /Save/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Discard/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("does not submit staged settings while an editor is active", async () => {

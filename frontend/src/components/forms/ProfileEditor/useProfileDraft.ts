@@ -15,6 +15,8 @@ export interface ProfileDraftController {
   setName: (name: string) => void;
   setTag: (tag: string | undefined) => void;
   setCutoff: (cutoff: number | null) => void;
+  setPreferTranslation: (value: boolean) => void;
+  setAutoTranslateFirst: (value: boolean) => void;
   setOriginalFormat: (isOriginalFormat: boolean) => void;
   setMustContain: (values: string[]) => void;
   setMustNotContain: (values: string[]) => void;
@@ -81,6 +83,18 @@ export const useProfileDraft = (
   const setCutoff = useCallback(
     (cutoff: number | null) =>
       updateDraft((current) => ({ ...current, cutoff })),
+    [updateDraft],
+  );
+
+  const setPreferTranslation = useCallback(
+    (preferTranslation: boolean) =>
+      updateDraft((current) => ({ ...current, preferTranslation })),
+    [updateDraft],
+  );
+
+  const setAutoTranslateFirst = useCallback(
+    (autoTranslateFirst: boolean) =>
+      updateDraft((current) => ({ ...current, autoTranslateFirst })),
     [updateDraft],
   );
 
@@ -244,6 +258,8 @@ export const useProfileDraft = (
       setName,
       setTag,
       setCutoff,
+      setPreferTranslation,
+      setAutoTranslateFirst,
       setOriginalFormat,
       setMustContain,
       setMustNotContain,
@@ -263,6 +279,8 @@ export const useProfileDraft = (
       setName,
       setTag,
       setCutoff,
+      setPreferTranslation,
+      setAutoTranslateFirst,
       setOriginalFormat,
       setMustContain,
       setMustNotContain,

@@ -1,179 +1,191 @@
-import React, { FunctionComponent, useMemo } from "react";
-import { Badge, Text, TextProps } from "@mantine/core";
+import { useState } from "react";
+import {
+  Badge,
+  Button,
+  Divider,
+  Group,
+  Paper,
+  Stack,
+  Switch,
+  Text,
+  Title,
+} from "@mantine/core";
 import { faEllipsis, faSearch } from "@fortawesome/free-solid-svg-icons";
-import { isString } from "lodash";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMovieSubtitleModification } from "@/apis/hooks";
 import { Action } from "@/components";
-import Language from "@/components/bazarr/Language";
+import { InspectTracks } from "@/components/InspectTracks";
 import SubtitleToolsMenu from "@/components/SubtitleToolsMenu";
-import { AppColumnDef as ColumnDef } from "@/components/tables/features";
-import SimpleTable from "@/components/tables/SimpleTable";
 import { toPython } from "@/utilities";
-
-const missingText = "Missing Subtitles";
 
 interface Props {
   movie: Item.Movie | null;
   disabled?: boolean;
+  onSearch: (language: string) => void;
+  onManualSearch: () => void;
 }
 
-const isSubtitleTrack = (path: string | undefined | null) =>
-  !isString(path) || path.length === 0;
+const trackName = (track: Subtitle) =>
+  [track.name || track.code2, track.forced && "Forced", track.hi && "SDH"]
+    .filter(Boolean)
+    .join(" · ") || "Unknown language";
 
-const isSubtitleMissing = (path: string | undefined | null) =>
-  path === missingText;
-
-const Table: FunctionComponent<Props> = ({ movie, disabled }) => {
-  const { download, remove } = useMovieSubtitleModification();
-
-  const CodeCell = React.memo(({ item }: { item: Subtitle }) => {
-    const { code2, path, hi, forced, id } = item;
-
-    const { radarrId, title } = movie ?? {};
-
-    const selections = useMemo(() => {
-      const list: FormType.ModifySubtitle[] = [];
-
-      if (radarrId !== undefined && !isSubtitleMissing(path)) {
-        list.push({
-          type: "movie",
-          path: isSubtitleTrack(path) ? null : (path as string),
-          id: radarrId,
-          subtitlesId: id,
-          language: code2,
-          mediaTitle: title,
-          forced: toPython(forced),
-          hi: toPython(hi),
-        });
-      }
-
-      return list;
-    }, [code2, path, forced, hi, id, radarrId, title]);
-
-    if (movie === null) {
-      return null;
-    }
-
-    if (isSubtitleMissing(path)) {
-      return (
-        <Action
-          label="Search Subtitle"
-          icon={faSearch}
-          disabled={disabled}
-          loading={download.isPending}
-          onClick={async () => {
-            await download.mutateAsync({
-              radarrId: movie.radarrId,
-              form: {
-                language: code2,
-                forced,
-                hi,
-              },
-            });
-          }}
-        ></Action>
-      );
-    }
-
-    return (
-      <SubtitleToolsMenu
-        selections={selections}
-        onAction={async (action) => {
-          if (action === "delete" && path) {
-            await remove.mutateAsync({
-              radarrId: movie.radarrId,
-              form: {
-                language: code2,
-                forced,
-                hi,
-                path,
-              },
-            });
-          } else if (action === "search") {
-            throw new Error("This shouldn't happen, please report the bug");
-          }
-        }}
-      >
-        <Action label="Subtitle Actions" icon={faEllipsis}></Action>
-      </SubtitleToolsMenu>
-    );
-  });
-
-  const columns = useMemo<ColumnDef<Subtitle>[]>(
-    () => [
-      {
-        header: "Subtitle Path",
-        accessorKey: "path",
-        cell: ({
-          row: {
-            original: { path },
-          },
-        }) => {
-          const props: TextProps = {
-            className: "table-primary",
-          };
-
-          if (isSubtitleTrack(path)) {
-            return (
-              <Text className="table-primary">Video File Subtitle Track</Text>
-            );
-          } else if (isSubtitleMissing(path)) {
-            return (
-              <Text {...props} c="dimmed">
-                {path}
-              </Text>
-            );
-          } else {
-            return <Text {...props}>{path}</Text>;
-          }
-        },
-      },
-      {
-        header: "Language",
-        accessorKey: "name",
-        cell: ({ row }) => {
-          if (row.original.path === missingText) {
-            return (
-              <Badge color="brand">
-                <Language.Text value={row.original} long></Language.Text>
-              </Badge>
-            );
-          } else {
-            return (
-              <Badge color="secondary">
-                <Language.Text value={row.original} long></Language.Text>
-              </Badge>
-            );
-          }
-        },
-      },
-      {
-        id: "code2",
-        cell: ({ row: { original } }) => {
-          return <CodeCell item={original} />;
-        },
-      },
-    ],
-    [CodeCell],
-  );
-
-  const data: Subtitle[] = useMemo(() => {
-    const missing =
-      movie?.missingSubtitles.map((item) => ({
-        ...item,
-        path: missingText,
-      })) ?? [];
-
-    return [...(movie?.subtitles ?? []), ...missing];
-  }, [movie]);
+const MovieSubtitles = ({
+  movie,
+  disabled,
+  onSearch,
+  onManualSearch,
+}: Props) => {
+  const { remove } = useMovieSubtitleModification();
+  const [revealedId, setRevealedId] = useState<number>();
+  if (!movie) return null;
+  const revealed = movie.radarrId === revealedId;
+  const hidden = movie.hiddenSubtitles ?? [];
+  const available = revealed
+    ? [...movie.subtitles, ...hidden]
+    : movie.subtitles;
+  const missing = movie.missingSubtitles;
 
   return (
-    <SimpleTable
-      columns={columns}
-      data={data}
-      tableStyles={{ emptyText: "No subtitles found for this movie" }}
-    ></SimpleTable>
+    <Paper withBorder p="md" mx="sm" mb="md">
+      <Stack gap="md">
+        <Group justify="space-between">
+          <Title order={3}>Subtitles</Title>
+          <Group gap="xs">
+            <InspectTracks type="movie" id={movie.radarrId} />
+            <Button
+              size="xs"
+              variant="light"
+              leftSection={<FontAwesomeIcon icon={faSearch} />}
+              disabled={disabled}
+              onClick={onManualSearch}
+            >
+              Manual search
+            </Button>
+          </Group>
+        </Group>
+        <section aria-label="Wanted by profile">
+          <Group gap="xs">
+            <Text size="sm" fw={600}>
+              Wanted by profile
+            </Text>
+            {missing.map((track, index) => (
+              <Button
+                key={index}
+                size="compact-xs"
+                color="orange"
+                variant="light"
+                disabled={disabled}
+                aria-label={`Find ${trackName(track)} subtitles`}
+                onClick={() => onSearch(track.code2)}
+              >
+                {trackName(track)}
+              </Button>
+            ))}
+            {!missing.length && (
+              <Text c="dimmed" size="sm">
+                {movie.profileId == null
+                  ? "No profile assigned. Use Manual search or assign a profile in Edit Movie."
+                  : "None"}
+              </Text>
+            )}
+          </Group>
+        </section>
+        <Divider />
+        <section aria-label="Available subtitles">
+          <Stack gap="sm">
+            <Group justify="space-between" gap="sm">
+              <Group gap="xs">
+                <Title order={4}>Available</Title>
+                <Text size="sm" c="dimmed">
+                  {available.length}{" "}
+                  {available.length === 1 ? "track" : "tracks"}
+                </Text>
+                {!revealed && !!hidden.length && (
+                  <Text size="sm" c="dimmed">
+                    {hidden.length} hidden by profile
+                  </Text>
+                )}
+              </Group>
+              {!!hidden.length && (
+                <Switch
+                  label="Show all tracks"
+                  checked={revealed}
+                  onChange={(event) =>
+                    setRevealedId(
+                      event.currentTarget.checked ? movie.radarrId : undefined,
+                    )
+                  }
+                />
+              )}
+            </Group>
+            {!available.length && !hidden.length && (
+              <Text size="sm" c="dimmed">
+                None detected. Inspect tracks or use Scan Disk to refresh the
+                library.
+              </Text>
+            )}
+            {available.map((track) => (
+              <Group gap="sm" wrap="nowrap" key={track.id}>
+                <Stack gap={2} style={{ minWidth: 0, flex: 1 }}>
+                  <Group gap="xs">
+                    <Text fw={500} size="sm">
+                      {trackName(track)}
+                    </Text>
+                    <Badge tt="none" variant={track.path ? "filled" : "light"}>
+                      {track.path ? "File" : "Embedded"}
+                    </Badge>
+                  </Group>
+                  <Text
+                    c="dimmed"
+                    size="sm"
+                    style={{ overflowWrap: "anywhere" }}
+                  >
+                    {track.path ||
+                      (track.embeddedTrackId == null
+                        ? "Inside the video"
+                        : `Video track ${track.embeddedTrackId}`)}
+                  </Text>
+                </Stack>
+                <SubtitleToolsMenu
+                  selections={[
+                    {
+                      type: "movie",
+                      id: movie.radarrId,
+                      subtitlesId: track.id,
+                      mediaTitle: movie.title,
+                      path: track.path || null,
+                      language: track.code2,
+                      forced: toPython(track.forced),
+                      hi: toPython(track.hi),
+                    },
+                  ]}
+                  onAction={async (action) => {
+                    if (action === "delete" && track.path) {
+                      await remove.mutateAsync({
+                        radarrId: movie.radarrId,
+                        form: {
+                          language: track.code2,
+                          forced: track.forced,
+                          hi: track.hi,
+                          path: track.path,
+                        },
+                      });
+                    }
+                  }}
+                >
+                  <Action
+                    disabled={disabled}
+                    label={`Subtitle actions for ${trackName(track)}`}
+                    icon={faEllipsis}
+                  />
+                </SubtitleToolsMenu>
+              </Group>
+            ))}
+          </Stack>
+        </section>
+      </Stack>
+    </Paper>
   );
 };
-
-export default Table;
+export default MovieSubtitles;

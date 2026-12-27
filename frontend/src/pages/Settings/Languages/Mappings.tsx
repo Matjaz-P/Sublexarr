@@ -27,7 +27,7 @@ const MappingsSection: FunctionComponent = () => {
           Mappings need at least one enabled language.{" "}
           <MantineText
             component={Link}
-            to="/settings/languages/general"
+            to="/settings/subtitles/languages"
             fw={500}
             c="info"
             td="none"

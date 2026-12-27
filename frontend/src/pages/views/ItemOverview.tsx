@@ -1,4 +1,4 @@
-import React, { FunctionComponent, useMemo } from "react";
+import React, { FunctionComponent, useMemo, useState } from "react";
 import {
   BackgroundImage,
   Badge,
@@ -41,6 +41,7 @@ interface Props {
 
 const ItemOverview: FunctionComponent<Props> = (props) => {
   const { item, details } = props;
+  const [unavailablePoster, setUnavailablePoster] = useState<string>();
 
   const detailBadges = useMemo(() => {
     const badges: (React.JSX.Element | null)[] = [];
@@ -145,18 +146,21 @@ const ItemOverview: FunctionComponent<Props> = (props) => {
         inner: { flexWrap: "nowrap" },
       }}
     >
-      <Grid.Col span={1} visibleFrom="sm">
-        <Image
-          src={item?.poster || undefined}
-          mx="auto"
-          w="100%"
-          maw="250px"
-          fit="cover"
-          // Reserve the poster's 2:3 footprint up front (scaled by width, no
-          // fixed height) so the layout doesn't shift when the image loads.
-          style={{ aspectRatio: "2 / 3" }}
-        ></Image>
-      </Grid.Col>
+      {item?.poster && item.poster !== unavailablePoster && (
+        <Grid.Col span={1} visibleFrom="sm" maw="11rem">
+          <Image
+            src={item.poster}
+            alt={item.title + " poster"}
+            onError={() => setUnavailablePoster(item.poster)}
+            mx="auto"
+            w="100%"
+            fit="cover"
+            // Reserve the poster's 2:3 footprint up front (scaled by width, no
+            // fixed height) so the layout doesn't shift when the image loads.
+            style={{ aspectRatio: "2 / 3" }}
+          ></Image>
+        </Grid.Col>
+      )}
       <Grid.Col span={8} maw="100%" style={{ overflow: "hidden" }}>
         <Stack align="flex-start" gap="xs" mx={6}>
           <Group align="flex-start" wrap="nowrap" maw="100%">
