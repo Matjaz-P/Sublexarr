@@ -97,6 +97,19 @@ describe("SettingsProvidersTranslationView", () => {
     ).toBeInTheDocument();
   });
 
+  it("keeps the normal translation controls visible while hiding tuning options", async () => {
+    renderPage();
+    expect(
+      screen.getByRole("combobox", { name: "Translate to" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("slider")).not.toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: /Advanced translation/ }),
+    );
+    expect(screen.getByRole("slider")).toBeInTheDocument();
+    expect(screen.getByText("Gemini batch size")).toBeInTheDocument();
+  });
+
   it("should sanitize Gemini API keys when removing a chip", async () => {
     renderPage();
 

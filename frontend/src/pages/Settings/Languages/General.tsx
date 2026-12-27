@@ -18,11 +18,26 @@ import { LanguageSelector } from "./components";
 
 const SettingsLanguagesGeneralView: FunctionComponent = () => {
   const { data: languages } = useLanguages();
-  const { data: undAudioLanguages } = useEnabledLanguages();
-  const { data: undEmbeddedSubtitlesLanguages } = useEnabledLanguages();
+  const { data: enabledLanguages } = useEnabledLanguages();
   return (
     <Layout name="Languages">
       <Section header="Subtitles Language">
+        <LanguageSelector
+          label="Enabled languages"
+          placeholder="Select languages"
+          settingKey={enabledLanguageKey}
+          options={languages ?? []}
+        ></LanguageSelector>
+        <Message>
+          These languages are available for translation and language profiles.
+        </Message>
+      </Section>
+      <Section
+        header="File naming"
+        collapsible
+        defaultCollapsed
+        summary="Single-language players"
+      >
         <Check
           label="Single Language"
           settingKey="settings-general-single_language"
@@ -36,12 +51,6 @@ const SettingsLanguagesGeneralView: FunctionComponent = () => {
           (ie: media player not supporting language code in subtitles filename).
           Results may vary.
         </Message>
-        <LanguageSelector
-          label="Languages Filter"
-          placeholder="Select languages"
-          settingKey={enabledLanguageKey}
-          options={languages ?? []}
-        ></LanguageSelector>
       </Section>
       <Section header="Embedded Tracks Language">
         <Check
@@ -57,7 +66,7 @@ const SettingsLanguagesGeneralView: FunctionComponent = () => {
             settingKey={defaultUndAudioLang}
             label="Treat unknown language audio track as (changing this will trigger missing subtitles calculation)"
             placeholder="Select languages"
-            options={undAudioLanguages.map((v) => {
+            options={enabledLanguages.map((v) => {
               return { label: v.name, value: v.code2 };
             })}
             settingOptions={{
@@ -70,7 +79,7 @@ const SettingsLanguagesGeneralView: FunctionComponent = () => {
           settingKey={defaultUndEmbeddedSubtitlesLang}
           label="Treat unknown language embedded subtitles track as (changing this will trigger full subtitles indexing using cache)"
           placeholder="Select languages"
-          options={undEmbeddedSubtitlesLanguages.map((v) => {
+          options={enabledLanguages.map((v) => {
             return { label: v.name, value: v.code2 };
           })}
           settingOptions={{

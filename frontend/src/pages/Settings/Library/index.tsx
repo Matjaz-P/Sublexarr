@@ -1,7 +1,9 @@
 import { FunctionComponent } from "react";
 import { Outlet } from "react-router";
 import { useSystemSettings } from "@/apis/hooks";
-import { SegmentedTab, SegmentedTabs } from "@/pages/Settings/components";
+import SegmentedTabs, {
+  SegmentedTab,
+} from "@/pages/Settings/components/SegmentedTabs";
 
 const SettingsLibraryView: FunctionComponent = () => {
   const { data: settings } = useSystemSettings();
