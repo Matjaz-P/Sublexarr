@@ -1,4 +1,4 @@
-FROM node:24.18.0-bookworm-slim AS ui
+FROM node:26.15.1-bookworm-slim AS ui
 WORKDIR /ui
 COPY frontend/package*.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
