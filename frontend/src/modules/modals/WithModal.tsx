@@ -7,7 +7,10 @@ export type ModalComponent<P extends Record<string, unknown> = {}> =
     settings?: ModalSettings;
   };
 
-export const StaticModals: ModalComponent[] = [];
+// Mantine reads this registry when opening a dialog. Lazy routes register
+// their modals after the provider has mounted, so keep its identity stable.
+export const modalRegistry: Record<string, ModalComponent> =
+  Object.create(null);
 
 export const ModalIdContext = createContext<string | null>(null);
 
@@ -28,7 +31,7 @@ const withModal = <T extends {}>(
   Comp.modalKey = key;
   Comp.settings = defaultSettings;
 
-  StaticModals.push(Comp as ModalComponent);
+  modalRegistry[key] = Comp as ModalComponent;
   return Comp;
 };
 

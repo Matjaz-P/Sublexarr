@@ -25,6 +25,8 @@ export const useMoviesProvider = (radarrId?: number) =>
       return [];
     },
 
+    enabled: false,
+    retry: false,
     staleTime: 0,
   });
 
@@ -45,6 +47,8 @@ export const useEpisodesProvider = (episodeId?: number) =>
       return [];
     },
 
+    enabled: false,
+    retry: false,
     staleTime: 0,
   });
 

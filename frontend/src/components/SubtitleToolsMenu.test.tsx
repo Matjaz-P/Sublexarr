@@ -88,6 +88,7 @@ describe("SubtitleToolsMenu", () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByText("Open"));
+    await user.click(await screen.findByText("More tools"));
     await user.click(await screen.findByText("Remove HI Tags"));
 
     expect(mockTaskCreate).toHaveBeenCalledTimes(1);
@@ -104,6 +105,7 @@ describe("SubtitleToolsMenu", () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByText("Open"));
+    await user.click(await screen.findByText("More tools"));
     await user.click(await screen.findByText("Add Color..."));
 
     expect(openContextModal).toHaveBeenCalledTimes(1);
