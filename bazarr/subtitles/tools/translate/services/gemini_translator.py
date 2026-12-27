@@ -1,13 +1,10 @@
 # coding=utf-8
 
+import hashlib
 import json
-import re
-import os
-import json_tricks
-import signal
+from pathlib import Path
 import threading
 import time
-import typing
 import logging
 
 import srt
@@ -16,15 +13,15 @@ import requests
 import unicodedata as ud
 from collections import Counter
 from typing import List
-from srt import Subtitle
+from app.get_args import args
+from utilities.gemini import request_gemini
+from subtitles.tools.output import staged_subtitle
 
 from app.config import settings
 from sonarr.history import history_log
 from radarr.history import history_log_movie
-from utilities.path_mappings import path_mappings
-from subtitles.processing import ProcessSubtitlesResult
 from app.jobs_queue import jobs_queue, JobCanceled
-from languages.get_languages import alpha3_from_alpha2, language_from_alpha2, language_from_alpha3
+from languages.get_languages import language_from_alpha2, language_from_alpha3
 from ..core.translator_utils import add_translator_info, get_description, create_process_result
 
 logger = logging.getLogger(__name__)
@@ -34,12 +31,16 @@ _GEMINI_KEY_COOLDOWNS = {}
 _GEMINI_KEY_COOLDOWNS_LOCK = threading.Lock()
 
 
-class SubtitleObject(typing.TypedDict):
-    """
-    TypedDict for subtitle objects used in translation
-    """
-    index: str
-    content: str
+def test_gemini_connection(model, api_key, timeout):
+    try:
+        return request_gemini(model, api_key.strip(), [{"index": "0", "content": "Good morning!"}],
+                              "Slovenian", timeout=timeout)[0]
+    except requests.HTTPError as error:
+        if error.response.status_code == 429:
+            raise RuntimeError("Gemini quota reached. Check the project's limits in Google AI Studio.") from None
+        raise RuntimeError(f"Gemini returned HTTP {error.response.status_code}. Check the model and key.") from None
+    except requests.RequestException:
+        raise RuntimeError("Could not reach Gemini. Check the network and timeout.") from None
 
 
 class GeminiTranslatorService:
@@ -50,8 +51,6 @@ class GeminiTranslatorService:
         self.dest_srt_file = dest_srt_file
         self.to_lang = to_lang
         self.media_type = media_type
-        self.sonarr_series_id = sonarr_series_id
-        self.radarr_id = radarr_id
         self.from_lang = from_lang
         self.video_path = video_path
         self.forced = forced
@@ -61,61 +60,40 @@ class GeminiTranslatorService:
         self.radarr_id = radarr_id
         self.orig_to_lang = orig_to_lang
 
-        self.gemini_api_key = None
         self.api_keys = []
         self.current_api_key = None
         self.current_api_index = -1
-        self.current_api_number = 1
-        self.backup_api_number = 2
         self.target_language = None
         self.input_file = None
         self.output_file = None
-        self.start_line = 1
         self.description = None
-        self.model_name = "gemini-2.0-flash"
+        self.model_name = settings.translator.gemini_model
         self.batch_size = DEFAULT_GEMINI_BATCH_SIZE
-        self.free_quota = True
-        self.error_log = False
-        self.interrupt_flag = False
         self.progress_file = None
         self.current_progress = 0
         self.job_id = None
-        self._converted_input_file = None
 
     def translate(self, job_id):
         self.job_id = job_id
-        subs = pysubs2.load(self.source_srt_file, encoding='utf-8')
-        subs.remove_miscellaneous_events()
 
         try:
-            logger.debug(f'BAZARR is sending subtitle file to Gemini for translation')
             logger.info(f"BAZARR is sending subtitle file to Gemini for translation " + self.source_srt_file)
 
             self.api_keys = self._get_configured_api_keys()
             self.current_api_key = self._select_next_api_key()
-            self.gemini_api_key = self.current_api_key
             self.target_language = language_from_alpha3(self.to_lang)
-            self.input_file = self._prepare_input_srt(subs)
             self.output_file = self.dest_srt_file
-            self.model_name = settings.translator.gemini_model
             self.batch_size = self._get_batch_size()
             self.description = get_description(self.media_type, self.radarr_id, self.sonarr_series_id)
 
-            if self.input_file:
-                self.progress_file = os.path.join(os.path.dirname(self.input_file), f".{os.path.basename(self.input_file)}.progress")
-
-            self._check_saved_progress()
-
             try:
+                self.input_file = self.source_srt_file
                 self._translate_with_gemini()
-                add_translator_info(self.dest_srt_file, f"# Subtitles translated with {settings.translator.gemini_model} # ")
             except JobCanceled:
                 raise
             except Exception as e:
                 jobs_queue.update_job_progress(job_id=job_id, progress_message=f'Gemini translation error: {str(e)}')
                 raise
-            finally:
-                self._remove_converted_input()
 
         except Exception as e:
             logger.error(f'BAZARR encountered an error translating with Gemini: {str(e)}')
@@ -135,127 +113,40 @@ class GeminiTranslatorService:
                 
             return self.dest_srt_file
 
-    def _prepare_input_srt(self, subs: pysubs2.SSAFile) -> str:
-        """
-        Return the path of the SRT file that is read by the Gemini translator.
+    def _read_input_srt(self):
+        """Read SRT once. Non-SRT text is converted in memory without a second file."""
+        source = Path(self.input_file)
+        if source.suffix.lower() == ".srt":
+            return source.read_text(encoding="utf-8-sig")
+        subs = pysubs2.load(str(source), encoding="utf-8-sig")
+        subs.events = [cue for cue in subs.get_text_events() if cue.plaintext.strip()]
+        return subs.to_string("srt")
 
-        The translator parses its input with :func:`srt.parse`, so only SRT content can be
-        read. SRT sources are returned unchanged. Any other format (ASS, SSA, VTT) is written
-        with pysubs2 to a sibling ``<name>.gemini-source.srt`` file. The name is deterministic,
-        so the saved progress file still matches the input on resume.
-
-        :param subs: Subtitle document already loaded from the source file, with miscellaneous
-            events removed.
-        :return: Path of the file to read the subtitles from.
-        """
-        source_root, source_ext = os.path.splitext(self.source_srt_file)
-        if source_ext.lower() == '.srt':
-            return self.source_srt_file
-
-        converted_file = f'{source_root}.gemini-source.srt'
-        subs.save(converted_file, encoding='utf-8', format_='srt')
-        self._converted_input_file = converted_file
-        logger.info(f'Converted {source_ext} subtitle to SRT for Gemini translation: {converted_file}')
-        return converted_file
-
-    def _remove_converted_input(self) -> None:
-        """
-        Delete the temporary SRT file created by :meth:`_prepare_input_srt`, if one exists.
-
-        A failed removal is logged and otherwise ignored, so it never masks the translation result.
-
-        :return: None
-        """
-        if self._converted_input_file:
-            try:
-                os.remove(self._converted_input_file)
-            except FileNotFoundError:
-                pass
-            except OSError as e:
-                logger.warning(f'Could not remove temporary Gemini source file {self._converted_input_file}: {e}')
-            self._converted_input_file = None
-
-    @staticmethod
-    def get_instruction(language: str, description: str) -> str:
-        """
-        Get the instruction for the translation model based on the target language.
-        """
-        instruction = f"""You are an assistant that translates subtitles to {language}.
-    You will receive the following JSON type:
-
-    class SubtitleObject(typing.TypedDict):
-        index: str
-        content: str
-
-    Request: list[SubtitleObject]
-
-    The 'index' key is the index of the subtitle dialog.
-    The 'content' key is the dialog to be translated.
-
-    The indices must remain the same in the response as in the request.
-    Dialogs must be translated as they are without any changes.
-    If a line has a comma or multiple sentences, try to keep one line to about 40-50 characters.
-    """
-        if description:
-            instruction += "\nAdditional user instruction: '" + description + "'"
-        return instruction
-
-    def _check_saved_progress(self):
-        """Check if there's a saved progress file and load it if exists"""
-        if not self.progress_file or not os.path.exists(self.progress_file):
-            return
-
-        if self.start_line != 1:
-            return
-
+    def _check_saved_progress(self, original_text, subtitles):
+        """Restore only the validated prefix of the same source, model and language pair."""
+        identity = [self.source_srt_file, self.output_file, self.from_lang, self.target_language,
+                    self.model_name, original_text]
+        digest = hashlib.sha256(json.dumps(identity, ensure_ascii=False).encode()).hexdigest()
+        self.progress_file = Path(args.config_dir, "cache", "translations", digest + ".json")
         try:
-            with open(self.progress_file, "r") as f:
-                data = json.load(f)
-                saved_line = data.get("line", 1)
-                input_file = data.get("input_file")
+            prefix = json.loads(self.progress_file.read_text(encoding="utf-8"))
+            if (isinstance(prefix, list) and len(prefix) <= len(subtitles)
+                    and all(isinstance(text, str) and text.strip() for text in prefix)):
+                for sub, content in zip(subtitles, prefix):
+                    sub.content = content
+                self.current_progress = len(prefix)
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError):
+            logger.warning("Cannot restore Gemini progress. Restarting translation.")
 
-                # Verify the progress file matches our current input file
-                if input_file != self.input_file:
-                    jobs_queue.update_job_progress(
-                        job_id=self.job_id,
-                        progress_message=f"Found progress file for different subtitle: {input_file}. Ignoring saved "
-                                         f"progress.")
-                    return
-
-                if saved_line > 1 and self.start_line == 1:
-                    os.remove(self.output_file)
-        except Exception as e:
-            jobs_queue.update_job_progress(job_id=self.job_id, progress_message=f"Error reading progress file: {e}")
-
-    def _save_progress(self, line):
-        """Save current progress to temporary file"""
-        if not self.progress_file:
-            return
-
+    def _save_progress(self, subtitles):
         try:
-            with open(self.progress_file, "w") as f:
-                json.dump({"line": line, "input_file": self.input_file}, f)
-        except Exception as e:
-            jobs_queue.update_job_progress(job_id=self.job_id, progress_message=f"Failed to save progress: {e}")
-
-    def _clear_progress(self):
-        """Clear the progress file on successful completion"""
-        if self.progress_file and os.path.exists(self.progress_file):
-            try:
-                os.remove(self.progress_file)
-            except Exception as e:
-                jobs_queue.update_job_progress(job_id=self.job_id, progress_message=f"Failed to remove progress file: {e}")
-
-    def handle_interrupt(self, *args):
-        """Handle interrupt signal by setting interrupt flag"""
-        self.interrupt_flag = True
-
-    def setup_signal_handlers(self):
-        """Set up signal handlers if in main thread"""
-        if threading.current_thread() is threading.main_thread():
-            signal.signal(signal.SIGINT, self.handle_interrupt)
-            return True
-        return False
+            with staged_subtitle(self.progress_file) as temporary:
+                prefix = [sub.content for sub in subtitles[:self.current_progress]]
+                Path(temporary).write_text(json.dumps(prefix, ensure_ascii=False), encoding="utf-8")
+        except OSError:
+            logger.warning("Cannot save Gemini progress. Check permissions in the Bazarr cache.")
 
     def _get_batch_size(self) -> int:
         try:
@@ -362,253 +253,66 @@ class GeminiTranslatorService:
                 progress_message="Gemini key rate limited. Rotating to another configured key.",
             )
 
-    def _build_generate_payload(self, batch: List[SubtitleObject]) -> dict:
-        return {
-            "system_instruction": {
-                "parts": [
-                    {
-                        "text": self.get_instruction(self.target_language, self.description)
-                    }
-                ]
-            },
-            "contents": [
-                {
-                    "role": "user",
-                    "parts": [
-                        {
-                            "text": json.dumps(batch, ensure_ascii=False)
-                        }
-                    ]
-                }
-            ]
-        }
-
-    current_progress = 0
-
-    def _process_batch(
-            self,
-            batch: List[SubtitleObject],  # Changed from list[SubtitleObject]
-            translated_subtitle: List[Subtitle],  # Changed from list[Subtitle]
-            total: int,
-            retry_num=3
-    ):
-        """
-        Process a batch of subtitles for translation with accurate progress tracking.
-        Splits oversized batches on retry to handle output token limit failures.
-
-        Args:
-            batch (List[SubtitleObject]): Batch of subtitles to translate
-            translated_subtitle (List[Subtitle]): List to store translated subtitles
-            total (int): Total number of subtitles to translate
-        """
-
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model_name}:generateContent?key={self.current_api_key}"
-
-        payload = json.dumps(self._build_generate_payload(batch), ensure_ascii=False)
-        headers = {
-            'Content-Type': 'application/json'
-        }
-
+    def _process_batch(self, batch, subtitles, retries=3):
+        jobs_queue.raise_if_cancel_requested(self.job_id)
         try:
-            response = requests.request("POST", url, headers=headers, data=payload)
-            response.raise_for_status()  # Raise an exception for bad status codes
+            translations = request_gemini(self.model_name, self.current_api_key, batch, self.target_language,
+                                          self.description)
+        except requests.HTTPError as error:
+            if not self._is_rate_limited_response(error.response):
+                raise
+            self._handle_rate_limited_key(error.response)
+            if retries <= 0:
+                raise
+            return self._process_batch(batch, subtitles, retries - 1)
+        except ValueError:
+            # Smaller batches can fix a truncated or misaligned response. Splitting a
+            # credential, network or quota error would only waste calls.
+            if len(batch) == 1 or retries <= 0:
+                raise
+            mid = len(batch) // 2
+            self._process_batch(batch[:mid], subtitles, retries - 1)
+            self._process_batch(batch[mid:], subtitles, retries - 1)
+            return
 
-            def clean_json_string(json_string):
-                pattern = r'^```json\s*(.*?)\s*```$'
-                cleaned_string = re.sub(pattern, r'\1', json_string, flags=re.DOTALL)
-                return cleaned_string.strip()
-
-            parts = json.loads(response.text)['candidates'][0]['content']['parts']
-            result = clean_json_string(''.join(part['text'] for part in parts))
-
-            translated_lines = json_tricks.loads(result)
-
-            # Validate translated lines BEFORE updating progress
-            if len(translated_lines) != len(batch):
-                raise ValueError(
-                    f"Gemini returned {len(translated_lines)} lines instead of expected {len(batch)} lines")
-
-            # Process translated lines
-            self._process_translated_lines(
-                translated_lines=translated_lines,
-                translated_subtitle=translated_subtitle,
-                batch=batch,
-            )
-
-            # Update progress only after successful validation and processing
-            chunk_size = len(translated_lines)
-            self.current_progress = self.current_progress + chunk_size
-
-            jobs_queue.update_job_progress(job_id=self.job_id, progress_value=self.current_progress)
-
-            # Clear the batch after successful processing
-            batch.clear()
-
-            return self.current_progress
-
-        except Exception as e:
-            response = getattr(e, "response", None)
-            if self._is_rate_limited_response(response):
-                self._handle_rate_limited_key(response)
-                if retry_num > 0:
-                    return self._process_batch(batch, translated_subtitle, total, retry_num - 1)
-                else:
-                    jobs_queue.update_job_progress(job_id=self.job_id, progress_message=f"Translation request failed: {e}")
-                    raise e
-
-            # For non-rate-limit errors, try splitting the batch if it's large enough
-            if len(batch) > 1 and retry_num > 0:
-                mid = len(batch) // 2
-                first_half = batch[:mid]
-                second_half = batch[mid:]
-
-                try:
-                    self._process_batch(first_half, translated_subtitle, total, retry_num - 1)
-                    self._process_batch(second_half, translated_subtitle, total, retry_num - 1)
-                    batch.clear()
-                    return self.current_progress
-                except Exception as split_error:
-                    jobs_queue.update_job_progress(job_id=self.job_id, progress_message=f"Translation request failed: {split_error}")
-                    raise split_error
-            else:
-                jobs_queue.update_job_progress(job_id=self.job_id, progress_message=f"Translation request failed: {e}")
-                raise e
-
-    @staticmethod
-    def _process_translated_lines(
-            translated_lines: List[SubtitleObject],  # Changed from list[SubtitleObject]
-            translated_subtitle: List[Subtitle],  # Changed from list[Subtitle]
-            batch: List[SubtitleObject],  # Changed from list[SubtitleObject]
-    ):
-        """
-        Process the translated lines and update the subtitle list.
-
-        Args:
-            translated_lines (List[SubtitleObject]): List of translated lines
-            translated_subtitle (List[Subtitle]): List to store translated subtitles
-            batch (List[SubtitleObject]): Batch of subtitles to translate
-        """
-
-        def _dominant_strong_direction(s: str) -> str:
-            """
-            Determine the dominant text direction (RTL or LTR) of a string.
-
-            Args:
-                s (str): Input string to analyze
-
-            Returns:
-                str: 'rtl' if right-to-left is dominant, 'ltr' otherwise
-            """
-            count = Counter([ud.bidirectional(c) for c in list(s)])
-            rtl_count = count["R"] + count["AL"] + count["RLE"] + count["RLI"]
-            ltr_count = count["L"] + count["LRE"] + count["LRI"]
-            return "rtl" if rtl_count > ltr_count else "ltr"
-
-        for line in translated_lines:
-            if "content" not in line or "index" not in line:
-                break
-            if str(line["index"]) not in [str(x["index"]) for x in batch]:
-                raise Exception("Gemini has returned different indices.")
-            if _dominant_strong_direction(line["content"]) == "rtl":
-                translated_subtitle[int(line["index"])].content = f"\u202b{line['content']}\u202c"
-            else:
-                translated_subtitle[int(line["index"])].content = line["content"]
+        for cue, text in zip(batch, translations):
+            direction = Counter(ud.bidirectional(c) for c in text)
+            if direction["R"] + direction["AL"] > direction["L"]:
+                text = f"\u202b{text}\u202c"
+            subtitles[int(cue["index"])].content = text
+        self.current_progress += len(batch)
+        self._save_progress(subtitles)
+        jobs_queue.update_job_progress(job_id=self.job_id, progress_value=self.current_progress)
 
     def _translate_with_gemini(self):
         if not self.api_keys:
             raise ValueError("Please provide at least one valid Gemini API key.")
-
         if not self.current_api_key:
             raise RuntimeError("All Gemini API keys are currently rate limited. Please wait before retrying.")
-
         if not self.target_language:
             raise ValueError("Please provide a target language.")
-
         if not self.input_file:
             raise ValueError("Please provide a subtitle file.")
 
-        total = 0
+        jobs_queue.update_job_progress(job_id=self.job_id, progress_value=0, progress_message=self.source_srt_file)
+        original = self._read_input_srt()
+        subtitles = list(srt.parse(original))
+        if not subtitles:
+            raise ValueError("No subtitle cues to translate")
+        self.current_progress = 0
+        self._check_saved_progress(original, subtitles)
+        jobs_queue.update_job_progress(job_id=self.job_id, progress_max=len(subtitles),
+                                       progress_value=self.current_progress, progress_message=self.source_srt_file)
+        for start in range(self.current_progress, len(subtitles), self.batch_size):
+            batch = [{"index": str(i), "content": sub.content}
+                     for i, sub in enumerate(subtitles[start:start + self.batch_size], start)]
+            self._process_batch(batch, subtitles)
+
+        jobs_queue.raise_if_cancel_requested(self.job_id)
+        with staged_subtitle(self.output_file) as temporary:
+            Path(temporary).write_text(srt.compose(subtitles), encoding="utf-8")
+            add_translator_info(temporary, f"# Subtitles translated with {self.model_name} # ")
         try:
-            with open(self.input_file, "r", encoding="utf-8") as original_file:
-                original_text = original_file.read()
-                original_subtitle = list(srt.parse(original_text))
-
-                try:
-                    translated_subtitle = original_subtitle.copy()
-                except FileNotFoundError:
-                    translated_subtitle = original_subtitle.copy()
-
-                # Use with statement for the output file too
-                with open(self.output_file, "w", encoding="utf-8") as translated_file:
-                    if len(original_subtitle) < self.batch_size:
-                        self.batch_size = len(original_subtitle)
-
-                    delay = False
-                    delay_time = 30
-
-                    i = self.start_line - 1
-                    total = len(original_subtitle)
-                    batch = [SubtitleObject(index=str(i), content=original_subtitle[i].content)]
-                    i += 1
-
-                    # Save initial progress
-                    self._save_progress(i)
-
-                    jobs_queue.update_job_progress(job_id=self.job_id, progress_max=total,
-                                                   progress_message=self.source_srt_file)
-
-                    while (i < total or len(batch) > 0) and not self.interrupt_flag:
-                        jobs_queue.raise_if_cancel_requested(self.job_id)
-                        if i < total and len(batch) < self.batch_size:
-                            batch.append(SubtitleObject(index=str(i), content=original_subtitle[i].content))
-                            i += 1
-                            continue
-
-                        try:
-                            start_time = time.time()
-                            self._process_batch(batch, translated_subtitle, total)
-                            end_time = time.time()
-
-                            # Save progress after each batch
-                            self._save_progress(i + 1)
-
-                            if delay and (end_time - start_time < delay_time) and i < total:
-                                time.sleep(delay_time - (end_time - start_time))
-
-                        except Exception as e:
-                            self._clear_progress()
-                            # File will be automatically closed by the with statement
-                            raise e
-
-                    # Check if we exited the loop due to an interrupt
-                    jobs_queue.update_job_progress(job_id=self.job_id, progress_value=total,
-                                                   progress_message=self.source_srt_file)
-                    if self.interrupt_flag:
-                        # File will be automatically closed by the with statement
-                        self._clear_progress()
-
-                    # Write the final result - this happens inside the with block
-                    translated_file.write(srt.compose(translated_subtitle))
-
-                    # Clear progress file on successful completion
-                    self._clear_progress()
-
-        except JobCanceled:
-            self._clear_progress()
-            # The output file is only written after the loop, so a cancelled run leaves an empty file behind.
-            if self.output_file and os.path.exists(self.output_file) and os.path.getsize(self.output_file) == 0:
-                os.remove(self.output_file)
-            jobs_queue.update_job_progress(job_id=self.job_id, progress_message='Gemini translation canceled')
-            raise
-        except Exception as e:
-            logger.error(f'BAZARR encountered an error translating with Gemini: {str(e)}')
-            jobs_queue.update_job_progress(job_id=self.job_id, progress_value=total,
-                                           progress_message=f'Gemini translation failed: {str(e)}')
-            self._clear_progress()
-            if self.output_file and os.path.exists(self.output_file):
-                try:
-                    if os.path.getsize(self.output_file) == 0:
-                        os.remove(self.output_file)
-                except OSError:
-                    pass
-            raise e
+            self.progress_file.unlink(missing_ok=True)
+        except OSError:
+            logger.warning("Cannot clear completed Gemini progress.")

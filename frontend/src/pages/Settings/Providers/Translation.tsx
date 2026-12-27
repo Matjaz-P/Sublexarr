@@ -9,6 +9,7 @@ import {
   Layout,
   Message,
   Number,
+  Password,
   Section,
   Selector,
   Slider,
@@ -17,26 +18,40 @@ import {
 import { useSettingValue } from "@/pages/Settings/utilities/hooks";
 import { translatorOption } from "./options";
 
-const OpenAICompatibleTestButton: FunctionComponent = () => {
+const TranslatorTestButton: FunctionComponent = () => {
   const testTranslator = useOpenAICompatibleTranslatorTestMutation();
+  const provider = useSettingValue<string>(
+    "settings-translator-translator_type",
+  );
+  const custom = provider === "openai_compatible";
+  const prefix = custom
+    ? "openai"
+    : provider === "openai"
+      ? "openai_cloud"
+      : provider;
   const baseUrl = useSettingValue<string>(
     "settings-translator-openai_base_url",
   );
-  const model = useSettingValue<string>("settings-translator-openai_model");
-  const apiKey = useSettingValue<string>("settings-translator-openai_api_key");
+  const model = useSettingValue<string>(`settings-translator-${prefix}_model`);
+  const token = useSettingValue<string>(
+    `settings-translator-${prefix}_api_key`,
+  );
+  const keys = useSettingValue<string[]>("settings-translator-gemini_keys");
+  const apiKey = provider === "gemini" ? keys?.[0] : token;
   const timeout = useSettingValue<number>("settings-translator-openai_timeout");
+  const canTest =
+    !!model?.trim() && (custom ? !!baseUrl?.trim() : !!apiKey?.trim());
 
   const testConnection = async () => {
-    if (!baseUrl?.trim() || !model?.trim()) {
-      return;
-    }
+    if (!canTest || !model) return;
 
     try {
       const result = await testTranslator.mutateAsync({
-        baseUrl,
+        ...(custom ? {} : { provider: provider ?? undefined }),
+        baseUrl: custom ? (baseUrl ?? "") : "",
         model,
         apiKey: apiKey ?? "",
-        timeout: timeout ?? 180,
+        timeout: provider === "gemini" ? 30 : (timeout ?? 180),
       });
       notifications.show({
         title: result.success ? "Connection successful" : "Connection failed",
@@ -46,7 +61,7 @@ const OpenAICompatibleTestButton: FunctionComponent = () => {
     } catch {
       notifications.show({
         title: "Connection test failed",
-        message: "Could not test the OpenAI-compatible endpoint",
+        message: "Could not reach the translation service",
         color: "danger",
       });
     }
@@ -56,16 +71,16 @@ const OpenAICompatibleTestButton: FunctionComponent = () => {
     <>
       <Button
         type="button"
-        disabled={!baseUrl?.trim() || !model?.trim()}
+        disabled={!canTest}
         loading={testTranslator.isPending}
         onClick={testConnection}
       >
         Test Connection
       </Button>
       <Message>
-        Use the OpenAI API root (for example, http://127.0.0.1:11434/v1). A bare
-        host is also treated as the /v1 API root. The test sends one English-to-
-        French translation using the current values without saving them.
+        Sends one short English-to-Slovenian test using the current settings
+        without saving them.{" "}
+        {provider === "gemini" && "Uses the first Gemini key."}
       </Message>
     </>
   );
@@ -81,11 +96,19 @@ const SettingsProvidersTranslationView: FunctionComponent = () => {
         ></Slider>
         <Selector
           label="Translator"
-          clearable
           options={translatorOption}
           placeholder="Default translator"
           settingKey="settings-translator-translator_type"
         ></Selector>
+        <Text
+          label="Preferred translation language (ISO 639-1)"
+          settingKey="settings-translator-preferred_target"
+          placeholder="sl"
+        />
+        <Message>
+          The Translate dialog preselects this language if enabled under
+          Settings → Languages. Use sl for Slovenian.
+        </Message>
         <CollapseBox
           settingKey="settings-translator-translator_type"
           on={(val) => val === "gemini"}
@@ -117,10 +140,37 @@ const SettingsProvidersTranslationView: FunctionComponent = () => {
             }}
           ></Chips>
           <Message>
-            You can generate keys here: https://aistudio.google.com/apikey. Add
-            as many keys as needed; Bazarr rotates across available keys.
+            Get a key from{" "}
+            <a
+              href="https://aistudio.google.com/apikey"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Google AI Studio
+            </a>
+            . Quotas depend on your project and model. Retry an interrupted
+            translation with the same model to reuse completed batches.
           </Message>
         </CollapseBox>
+        {[
+          { id: "openai", prefix: "openai_cloud", name: "OpenAI" },
+          { id: "claude", prefix: "claude", name: "Claude" },
+        ].map(({ id, prefix, name }) => (
+          <CollapseBox
+            key={id}
+            settingKey="settings-translator-translator_type"
+            on={(val) => val === id}
+          >
+            <Text
+              label={`${name} model ID`}
+              settingKey={`settings-translator-${prefix}_model`}
+            />
+            <Password
+              label={`${name} API key`}
+              settingKey={`settings-translator-${prefix}_api_key`}
+            />
+          </CollapseBox>
+        ))}
         <CollapseBox
           settingKey="settings-translator-translator_type"
           on={(val) => val === "lingarr"}
@@ -158,10 +208,17 @@ const SettingsProvidersTranslationView: FunctionComponent = () => {
             placeholder="http://127.0.0.1:11434/v1"
           />
           <Text label="Model" settingKey="settings-translator-openai_model" />
-          <Text
+          <Password
             label="API key (optional)"
             settingKey="settings-translator-openai_api_key"
           />
+        </CollapseBox>
+        <CollapseBox
+          settingKey="settings-translator-translator_type"
+          on={(val) =>
+            val === "openai_compatible" || val === "openai" || val === "claude"
+          }
+        >
           <Number
             label="Batch size"
             settingKey="settings-translator-openai_batch_size"
@@ -172,10 +229,20 @@ const SettingsProvidersTranslationView: FunctionComponent = () => {
             settingKey="settings-translator-openai_timeout"
             min={1}
           />
-          <OpenAICompatibleTestButton />
+        </CollapseBox>
+        <CollapseBox
+          settingKey="settings-translator-translator_type"
+          on={(val) =>
+            val === "gemini" ||
+            val === "openai_compatible" ||
+            val === "openai" ||
+            val === "claude"
+          }
+        >
+          <TranslatorTestButton />
         </CollapseBox>
         <Check
-          label="When the requested language is unavailable, download and translate a fallback subtitle"
+          label="Translate a fallback subtitle when the requested language is unavailable"
           settingKey="settings-translator-translate_fallback_enabled"
         />
         <CollapseBox
@@ -187,8 +254,9 @@ const SettingsProvidersTranslationView: FunctionComponent = () => {
             settingKey="settings-translator-translate_fallback_source_language"
           />
           <Message>
-            Default: en. Translation uses the selected translator and writes a
-            separate target-language subtitle.
+            The default is English (en). Bazarr first looks for a matching
+            external subtitle, then tries to download one or extract an embedded
+            track. Each translation uses your selected service and its quota.
           </Message>
         </CollapseBox>
         <Check

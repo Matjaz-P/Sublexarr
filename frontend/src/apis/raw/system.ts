@@ -152,6 +152,7 @@ class SystemApi extends BaseApi {
   }
 
   async testOpenAICompatibleTranslator(data: {
+    provider?: string;
     baseUrl: string;
     model: string;
     apiKey: string;
@@ -160,6 +161,7 @@ class SystemApi extends BaseApi {
     const response = await this.post<
       DataWrapper<{ success: boolean; message: string }>
     >("/translator/test", {
+      provider: data.provider ?? "openai_compatible",
       base_url: data.baseUrl,
       model: data.model,
       api_key: data.apiKey,

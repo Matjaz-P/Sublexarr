@@ -14,6 +14,7 @@ from utilities.video_analyzer import subtitles_sync_references
 from subtitles.tools.translate.main import translate_subtitles_file, extract_and_translate_embedded
 from subtitles.tools.translate.core.translator_utils import resolve_translation_source
 from subtitles.tools.mods import subtitles_apply_mods
+from subtitles.tools.convert import TEXT_FORMATS, convert_external_subtitle
 from subtitles.indexer.series import store_subtitles
 from subtitles.indexer.movies import store_subtitles_movie
 from subtitles.embedded import (extract_embedded_subtitle, BitmapSubtitlesNotSupportedError,
@@ -84,7 +85,7 @@ class Subtitles(Resource):
 
     patch_request_parser = reqparse.RequestParser()
     patch_request_parser.add_argument('action', type=str, required=True,
-                                      help='Action from ["sync", "translate", "extract" or mods name]')
+                                      help='Action from ["sync", "translate", "extract", "convert_srt" or mods name]')
     patch_request_parser.add_argument('language', type=str, required=True, help='Language code2')
     patch_request_parser.add_argument('path', type=str, required=False, help='Subtitles file path')
     patch_request_parser.add_argument('type', type=str, required=True, help='Media type from ["episode", "movie"]')
@@ -144,12 +145,12 @@ class Subtitles(Resource):
                                                            path_mappings.path_replace_reverse_movie(subtitles_path)):
             return 'Subtitles file is not indexed by Bazarr', 404
 
-        if action not in ('extract', 'translate'):
+        if action not in ('extract', 'translate', 'convert_srt'):
             if subtitles_path and not os.path.exists(subtitles_path):
                 return 'Subtitles file not found. Path mapping issue?', 500
             if not subtitles_path:
                 return f'Path not provided and is required with this action: {action}', 501
-        elif action == 'translate':
+        elif action in ('translate', 'convert_srt'):
             # translate can target either an external file (path) or an embedded track
             # identified by its subtitles database id (which is extracted first).
             if subtitles_path and not os.path.exists(subtitles_path):
@@ -214,7 +215,7 @@ class Subtitles(Resource):
                                )
             except OSError:
                 return 'Unable to edit subtitles file. Check logs.', 409
-        elif action == 'translate':
+        elif action in ('translate', 'convert_srt'):
             dest_language = language
 
             subtitles = get_subtitles(sonarr_episode_id=id if media_type == "episode" else None,
@@ -225,6 +226,21 @@ class Subtitles(Resource):
                     subtitles, subtitles_path, subtitles_id)
             except ValueError as e:
                 return str(e), 400
+
+            if action == 'convert_srt':
+                if embedded_subtitle_id is not None:
+                    extract_embedded_subtitle(subtitles_id=embedded_subtitle_id, media_type=media_type, as_srt=True)
+                else:
+                    stem, extension = os.path.splitext(subtitles_path)
+                    if extension.lower() not in TEXT_FORMATS:
+                        return 'Choose a supported non-SRT text subtitle', 415
+                    if os.path.exists(stem + '.srt'):
+                        return 'An SRT already exists for this subtitle', 409
+                    convert_external_subtitle(subtitles_path, media_type, metadata, id)
+                return '', 204
+
+            if from_language == dest_language:
+                return 'Choose a different target language', 400
 
             # Translating an embedded track requires extracting it to an external file first. Both steps must run
             # inside the same job: called outside a job context, extract_embedded_subtitle self-enqueues and

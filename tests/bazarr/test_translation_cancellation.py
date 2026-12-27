@@ -98,7 +98,7 @@ def _lingarr_service(tmp_path):
     )
 
 
-def test_lingarr_cancel_while_request_in_flight_cancels_remote_request(mocker, tmp_path, running_job):
+def test_lingarr_cancel_while_request_in_flight_cancels_remote_request(mocker, tmp_path, running_job, monkeypatch):
     """Cancelling mid-request looks up the Lingarr request, cancels it once, and does not resubmit."""
     release = threading.Event()
     title = "Synthetic title · input.srt"
@@ -118,7 +118,8 @@ def test_lingarr_cancel_while_request_in_flight_cancels_remote_request(mocker, t
     mocker.patch.object(lingarr_translator, "get_title", return_value="Synthetic title")
     mocker.patch.object(lingarr_translator.settings.translator, "lingarr_url", "http://lingarr:9876", create=True)
     mocker.patch.object(lingarr_translator.settings.translator, "lingarr_token", "", create=True)
-    mocker.patch.object(lingarr_translator.settings.translator, "lingarr_timeout", 1920, create=True)
+    # Dynaconf stores settings as mapping entries. Restore the original timeout after this test.
+    monkeypatch.setitem(lingarr_translator.settings.translator, "lingarr_timeout", 1920)
     post = mocker.patch.object(lingarr_translator.requests, "post", side_effect=fake_post)
     mocker.patch.object(lingarr_translator.requests, "get", side_effect=fake_get)
 

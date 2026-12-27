@@ -26,6 +26,8 @@ from sonarr.notify import notify_sonarr
 from subtitles.indexer.movies import store_subtitles_movie
 from subtitles.indexer.series import store_subtitles
 from subtitles.processing import ProcessSubtitlesResult
+from subtitles.tools.bitmap import BITMAP_CODECS, extract_bitmap
+from subtitles.tools.output import staged_subtitle
 from utilities.autopulse_webhook import call_external_webhook
 from utilities.binaries import get_binary
 from utilities.helper import get_target_folder
@@ -67,7 +69,7 @@ def _language_from_alpha2(code2):
     return custom.subzero_language()
 
 
-def extract_embedded_subtitle(subtitles_id, media_type, job_id=None, filename_suffix=''):
+def extract_embedded_subtitle(subtitles_id, media_type, job_id=None, filename_suffix='', as_srt=False, for_translation=False):
     """Extract an embedded subtitles track to an external subtitles file.
 
     Look up the subtitles record identified by ``subtitles_id`` (the primary key of the row in
@@ -79,6 +81,8 @@ def extract_embedded_subtitle(subtitles_id, media_type, job_id=None, filename_su
     :param media_type: "episode" or "movie"
     :param job_id: the job id of the job that is extracting the subtitles
     :param filename_suffix: optional suffix to add before the extracted file extension
+    :param as_srt: write an SRT sidecar and leave any existing destination untouched
+    :param for_translation: avoid replacing an existing source-language sidecar
     :returns: the path of the extracted subtitles file
     :raises SubtitlesNotFoundError: no matching subtitles record was found
     :raises NotAnEmbeddedSubtitlesError: the record points to an external subtitles file
@@ -87,7 +91,8 @@ def extract_embedded_subtitle(subtitles_id, media_type, job_id=None, filename_su
     :raises OSError: the media file is missing or ffmpeg cannot write the output file
     """
     if not job_id:
-        jobs_queue.add_job_from_function("Extracting embedded subtitles", is_progress=False)
+        jobs_queue.add_job_from_function("Convert embedded subtitles to SRT" if as_srt else "Extracting embedded subtitles",
+                                         is_progress=False, is_cancellable=True)
         return False
 
     # Look up the subtitles record together with its media file path
@@ -171,8 +176,9 @@ def extract_embedded_subtitle(subtitles_id, media_type, job_id=None, filename_su
         raise EmbeddedSubtitlesExtractionError(
             f"Embedded track {data.embedded_track_id} not found in {video_path}")
 
-    # Only text-based subtitles can be extracted; reject image/bitmap based tracks
-    extension = _CODEC_TO_EXTENSION.get(stream.codec_name)
+    bitmap = stream.codec_name in BITMAP_CODECS
+    convert_text = stream.type == "text" and (as_srt or stream.codec_name == "mov_text")
+    extension = "srt" if bitmap or convert_text else _CODEC_TO_EXTENSION.get(stream.codec_name)
     if extension is None:
         if stream.type != "text":
             jobs_queue.update_job_name(job_id=job_id,
@@ -199,23 +205,31 @@ def extract_embedded_subtitle(subtitles_id, media_type, job_id=None, filename_su
         filename, extension = os.path.splitext(subtitles_path)
         subtitles_path = f'{filename}{filename_suffix}{extension}'
 
-    # Extract the track with ffmpeg, copying the stream to preserve its original format
-    command = [container.FFMPEG_PATH, "-y", "-v", "error", "-i", video_path] + stream.copy_args(subtitles_path)
-    logging.debug(f"BAZARR extracting embedded subtitles track {stream.index} ({stream.codec_name}) "
-                  f"to {subtitles_path}")
+    if not bitmap and for_translation and os.path.exists(subtitles_path):
+        # A different external subtitle might already exist for this language.
+        stem, ext = os.path.splitext(subtitles_path)
+        subtitles_path = f"{stem}.track-{stream.index}{ext}"
+
     try:
-        subprocess.run(command, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if bitmap:
+            jobs_queue.update_job_name(job_id=job_id, new_job_name=f"Reading {language} subtitles with OCR")
+            subtitles_path, reused = extract_bitmap(video_path, stream.index, language.alpha3, subtitles_path,
+                                                     job_id, for_translation)
+            if reused:
+                return subtitles_path
+        else:
+            with staged_subtitle(subtitles_path, overwrite=not as_srt) as temporary:
+                output_args = stream.convert_args("srt", temporary) if convert_text else stream.copy_args(temporary)
+                command = [container.FFMPEG_PATH, "-nostdin", "-v", "error", "-i", video_path] + output_args
+                subprocess.run(command, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                jobs_queue.raise_if_cancel_requested(job_id)
     except subprocess.CalledProcessError as error:
         stderr = error.stderr.decode(errors='ignore').strip() if error.stderr else ''
-        jobs_queue.update_job_name(job_id=job_id, new_job_name=f"Failed to extract embedded subtitles "
-                                                               f"{stderr or error}")
         raise EmbeddedSubtitlesExtractionError(f"ffmpeg failed to extract embedded subtitles: {stderr or error}") \
             from error
-
-    if not os.path.isfile(subtitles_path):
-        jobs_queue.update_job_name(job_id=job_id, new_job_name=f"Failed to extract embedded subtitles since file is "
-                                                               f"missing: {subtitles_path}")
-        raise EmbeddedSubtitlesExtractionError(f"Extracted subtitles file is missing: {subtitles_path}")
+    except (OSError, RuntimeError, ValueError) as error:
+        jobs_queue.update_job_name(job_id=job_id, new_job_name=f"Extraction failed: {error}")
+        raise EmbeddedSubtitlesExtractionError(str(error)) from error
 
     # Set permissions, reindex the newly created external subtitles and notify the UI
     set_chmod(subtitles_path)

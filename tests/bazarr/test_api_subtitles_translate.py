@@ -101,7 +101,7 @@ def test_combined_job_self_enqueues_without_job_id(mocker):
 def test_combined_job_extracts_then_translates_with_same_job_id(mocker):
     extract, translate = _run_combined(mocker, job_id=99)
 
-    extract.assert_called_once_with(subtitles_id=4, media_type="movie", job_id=99)
+    extract.assert_called_once_with(subtitles_id=4, media_type="movie", job_id=99, for_translation=True)
     translate.assert_called_once_with(
         video_path="/movies/Foo (2020)/Foo.mkv", source_srt_file="/tmp/extracted.en.srt",
         from_lang="eng", to_lang="fra", forced=False, hi=True, media_type="movie",

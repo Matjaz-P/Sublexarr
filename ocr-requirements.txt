@@ -1,0 +1,3 @@
+# Optional local recognition of embedded PGS and VobSub subtitles.
+av>=18,<19
+tesserocr>=2.8,<3

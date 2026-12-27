@@ -10,7 +10,7 @@ from app.database import TableSettingsLanguages, database, insert, update, selec
 
 def load_language_in_db():
     # Get languages list in langs tuple
-    langs = [{'code3': lang.alpha_3, 'code2': lang.alpha_2, 'name': lang.name, 'enabled': 0}
+    langs = [{'code3': lang.alpha_3, 'code2': lang.alpha_2, 'name': lang.name, 'enabled': int(lang.alpha_2 in ('en', 'sl'))}
              for lang in pycountry.languages
              if hasattr(lang, 'alpha_2')]
 

@@ -104,7 +104,9 @@ const SettingsSubtitlesFilesView: FunctionComponent = () => {
             settingKey="settings-general-ignore_pgs_subs"
           ></Check>
           <Message>
-            Ignore PGS Subtitles when detecting embedded subtitles.
+            Leave this off to use Convert to SRT on embedded PGS subtitles.
+            Bitmap conversion uses local OCR and requires Tesseract language data
+            for the source language.
           </Message>
           <Check
             label="Ignore Embedded VobSub Subtitles"

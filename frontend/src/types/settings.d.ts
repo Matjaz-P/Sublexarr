@@ -202,6 +202,11 @@ declare namespace Settings {
     gemini_keys: string[];
     gemini_model: string;
     gemini_batch_size: number;
+    preferred_target: string;
+    openai_cloud_model: string;
+    openai_cloud_api_key: string;
+    claude_model: string;
+    claude_api_key: string;
     lingarr_url: string;
     lingarr_token: string;
     lingarr_timeout: number;

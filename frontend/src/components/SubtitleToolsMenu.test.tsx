@@ -147,7 +147,24 @@ describe("SubtitleToolsMenu", () => {
     await screen.findByText("Delete...");
 
     expect(screen.queryByText("Extract")).not.toBeInTheDocument();
+    expect(screen.queryByText("Convert to SRT")).not.toBeInTheDocument();
   });
+
+  it.each([embeddedSelection, { ...selection, path: "/movie.en.ass" }])(
+    "queues SRT conversion of $path without translation",
+    async (source) => {
+      renderMenu({ selections: [source] });
+      const user = userEvent.setup();
+      await user.click(screen.getByText("Open"));
+      await user.click(await screen.findByText("Convert to SRT"));
+      expect(mockTaskCreate).toHaveBeenCalledWith(
+        source.path ?? source.mediaTitle,
+        "Convert to SRT",
+        expect.any(Function),
+        { action: "convert_srt", form: source },
+      );
+    },
+  );
 
   it("enables the extract action for embedded subtitles", async () => {
     renderMenu({ selections: [embeddedSelection] });

@@ -149,8 +149,8 @@ def test_translate_with_gemini_does_not_leave_output_file_on_failure(tmp_path, m
     service.job_id = "job-1"
 
     def _fail_after_output_file_created(*args, **kwargs):
-        # Translation output file should be opened before batch processing starts.
-        assert output_file.exists()
+        # A partial translation must never become visible to the media server.
+        assert not output_file.exists()
         raise RuntimeError("boom")
 
     mocker.patch.object(service, "_process_batch", side_effect=_fail_after_output_file_created)
@@ -171,43 +171,29 @@ def _write_ass_file(path):
     subs.save(str(path), encoding="utf-8")
 
 
-def test_prepare_input_srt_converts_ass_source_to_parseable_srt(tmp_path, mocker):
-    import pysubs2
+def test_read_input_srt_converts_ass_in_memory(tmp_path):
     import srt
 
     ass_file = tmp_path / "episode.ass"
     _write_ass_file(ass_file)
-
     service = _build_service()
-    service.source_srt_file = str(ass_file)
-    subs = pysubs2.load(str(ass_file), encoding="utf-8")
-    subs.remove_miscellaneous_events()
-
-    converted = service._prepare_input_srt(subs)
-
-    assert converted == str(tmp_path / "episode.gemini-source.srt")
-    parsed = list(srt.parse(open(converted, encoding="utf-8").read()))
+    service.input_file = str(ass_file)
+    parsed = list(srt.parse(service._read_input_srt()))
     assert [sub.index for sub in parsed] == [1, 2]
     assert "Hello" in parsed[0].content
     assert "Second" in parsed[1].content
-
-    service._remove_converted_input()
-    assert not (tmp_path / "episode.gemini-source.srt").exists()
+    assert list(tmp_path.iterdir()) == [ass_file]
 
 
-def test_prepare_input_srt_returns_srt_source_unchanged(tmp_path):
-    import pysubs2
-
+def test_read_input_srt_skips_conversion_for_srt(tmp_path, mocker):
     srt_file = tmp_path / "episode.srt"
-    srt_file.write_text("1\n00:00:00,000 --> 00:00:02,000\nHello\n\n", encoding="utf-8")
-
+    content = "1\n00:00:00,000 --> 00:00:02,000\nHello\n\n"
+    srt_file.write_text(content, encoding="utf-8-sig")
     service = _build_service()
-    service.source_srt_file = str(srt_file)
-    subs = pysubs2.load(str(srt_file), encoding="utf-8")
-
-    assert service._prepare_input_srt(subs) == str(srt_file)
-    assert service._converted_input_file is None
-    assert not (tmp_path / "episode.gemini-source.srt").exists()
+    service.input_file = str(srt_file)
+    load = mocker.patch.object(gemini_translator.pysubs2, "load")
+    assert service._read_input_srt() == content
+    load.assert_not_called()
 
 
 def test_translate_with_gemini_raises_parse_error_not_unbound_local(tmp_path, mocker):
@@ -236,15 +222,6 @@ def test_translate_with_gemini_raises_parse_error_not_unbound_local(tmp_path, mo
     assert not output_file.exists()
 
 
-def test_remove_converted_input_ignores_missing_file(tmp_path):
-    service = _build_service()
-    service._converted_input_file = str(tmp_path / "missing.gemini-source.srt")
-
-    service._remove_converted_input()
-
-    assert service._converted_input_file is None
-
-
 def test_translate_with_gemini_raises_when_all_keys_rate_limited(mocker):
     service = _build_service()
     service.api_keys = ["key-1"]
@@ -270,9 +247,7 @@ def test_translate_does_not_record_success_when_all_keys_rate_limited(tmp_path, 
     mocker.patch.object(gemini_translator.pysubs2, "load", return_value=pysubs2.SSAFile())
     mocker.patch.object(service, "_get_configured_api_keys", return_value=["key-1"])
     mocker.patch.object(service, "_select_next_api_key", return_value=None)
-    mocker.patch.object(service, "_prepare_input_srt", return_value=str(tmp_path / "input.srt"))
     mocker.patch.object(service, "_check_saved_progress")
-    mocker.patch.object(service, "_remove_converted_input")
     mocker.patch.object(gemini_translator, "get_description", return_value="")
     progress_mock = mocker.patch.object(gemini_translator.jobs_queue, "update_job_progress")
     mocker.patch.object(gemini_translator, "language_from_alpha3", return_value="English")

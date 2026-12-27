@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vitest } from "vitest";
 import { useSubtitleAction, useSystemSettings } from "@/apis/hooks";
 import { useModals } from "@/modules/modals";
@@ -42,6 +43,7 @@ const selection = {
 const languages = [
   { code2: "en", name: "English" },
   { code2: "es", name: "Spanish" },
+  { code2: "sl", name: "Slovenian" },
   { code2: "zz", name: "Zzz" },
 ] as Language.Info[];
 
@@ -52,6 +54,7 @@ const renderForm = (translatorType: string, geminiModel?: string) => {
       translator: {
         translator_type: translatorType,
         gemini_model: geminiModel,
+        preferred_target: "sl",
       },
     },
   } as unknown as ReturnType<typeof useSystemSettings>);
@@ -91,5 +94,26 @@ describe("TranslationForm", () => {
     renderForm("lingarr");
 
     expect(screen.getByText(/Lingarr/)).toBeInTheDocument();
+  });
+
+  it("defaults to Slovenian SRT for English Gemini translations", async () => {
+    renderForm("gemini", "gemini-3.1-flash-lite");
+    const user = userEvent.setup();
+    expect(await screen.findByDisplayValue("Slovenian")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Start" }));
+    expect(
+      mockUseSubtitleAction.mock.results[0].value.mutateAsync,
+    ).toHaveBeenCalledWith({
+      action: "translate",
+      form: { ...selection, language: "sl", originalFormat: "False" },
+    });
+  });
+
+  it.each([
+    ["openai", "OpenAI"],
+    ["claude", "Anthropic Claude"],
+  ])("identifies the %s service", (provider, name) => {
+    renderForm(provider);
+    expect(screen.getByText(`${name} will be used.`)).toBeInTheDocument();
   });
 });

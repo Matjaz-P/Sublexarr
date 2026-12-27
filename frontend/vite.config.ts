@@ -102,9 +102,10 @@ export default defineConfig(({ mode, command }) => {
       preprocessorOptions: {
         scss: {
           api: "modern-compiler",
+          loadPaths: [path.resolve(import.meta.dirname, "src/assets")],
           additionalData: `
-            @use "${path.join(process.cwd(), "src/assets/_mantine").replace(/\\/g, "/")}" as mantine;
-            @use "${path.join(process.cwd(), "src/assets/_bazarr").replace(/\\/g, "/")}" as bazarr;
+            @use "mantine" as mantine;
+            @use "bazarr" as bazarr;
           `,
         },
       },

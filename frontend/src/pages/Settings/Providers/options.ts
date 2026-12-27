@@ -2,12 +2,20 @@ import { SelectorOption } from "@/components";
 
 export const translatorOption: SelectorOption<string>[] = [
   {
-    label: "Google Translate",
-    value: "google_translate",
+    label: "Google Gemini",
+    value: "gemini",
   },
   {
-    label: "Gemini",
-    value: "gemini",
+    label: "OpenAI",
+    value: "openai",
+  },
+  {
+    label: "Anthropic Claude",
+    value: "claude",
+  },
+  {
+    label: "Google Translate",
+    value: "google_translate",
   },
   {
     label: "Lingarr",

@@ -28,29 +28,44 @@ from .processing import process_subtitle
 from .tools.translate.main import translate_subtitles_file
 
 
-def _find_embedded_fallback_source(video, source_language, media_type):
-    """Find the indexed embedded track for the configured fallback source language."""
+def _indexed_fallback_sources(video, media_type):
+    if media_type == 'series':
+        episode_id = getattr(video, 'sonarrEpisodeId', None)
+        return get_subtitles(sonarr_episode_id=episode_id) if episode_id else []
+    radarr_id = getattr(video, 'radarrId', None)
+    return get_subtitles(radarr_id=radarr_id) if radarr_id else []
+
+
+def _find_external_fallback_source(video, source_language, media_type, forced, hi_mode):
+    """Prefer a matching local SRT before downloading another copy in the source language."""
+    candidates = []
+    for sub in _indexed_fallback_sources(video, media_type):
+        path = sub.get('path')
+        if not path or sub['code2'] != source_language or bool(sub['forced']) != bool(forced):
+            continue
+        if (hi_mode == 'force HI' and not sub['hi']) or (hi_mode == 'force non-HI' and sub['hi']):
+            continue
+        if path.lower().endswith(('.srt', '.ass', '.ssa', '.vtt')) and os.path.isfile(path):
+            candidates.append(sub)
+    return min(candidates, key=lambda s: (bool(s['hi']), not s['path'].lower().endswith('.srt')), default=None)
+
+
+def _find_embedded_fallback_source(video, source_language, media_type, forced=False):
+    """Find an indexed embedded track matching the requested language and forced flag."""
     source_alpha3 = alpha3_from_alpha2(source_language)
     if not source_alpha3:
         return None
-
-    if media_type == 'series':
-        episode_id = getattr(video, 'sonarrEpisodeId', None)
-        if not episode_id:
-            return None
-        subtitles = get_subtitles(sonarr_episode_id=episode_id)
-    else:
-        radarr_id = getattr(video, 'radarrId', None)
-        if not radarr_id:
-            return None
-        subtitles = get_subtitles(radarr_id=radarr_id)
-
-    return next((subtitle for subtitle in subtitles
-                 if subtitle['embedded_track_id'] is not None and subtitle['code3'] == source_alpha3), None)
+    return next((s for s in _indexed_fallback_sources(video, media_type)
+                 if s['embedded_track_id'] is not None and s['code3'] == source_alpha3
+                 and bool(s.get('forced')) == bool(forced)), None)
 
 
 def _translate_fallback_source(video_path, source_srt_file, from_lang, to_lang, forced, hi, media_type,
-                               sonarr_series_id, sonarr_episode_id, radarr_id, original_format, job_id):
+                               sonarr_series_id, sonarr_episode_id, radarr_id, original_format, job_id=None):
+    if not job_id:
+        jobs_queue.add_job_from_function(f'Translating fallback subtitles from {from_lang.upper()} to {to_lang.upper()}',
+                                         is_progress=True, is_cancellable=True)
+        return True
     translated_path = translate_subtitles_file(
         video_path=video_path,
         source_srt_file=source_srt_file,
@@ -89,7 +104,8 @@ def _extract_and_translate_embedded_fallback(subtitles_id, video_path, from_lang
     source_path = extract_embedded_subtitle(subtitles_id=subtitles_id,
                                             media_type=media_type,
                                             job_id=job_id,
-                                            filename_suffix='.extracted')
+                                            filename_suffix='.extracted',
+                                            for_translation=True)
     if not source_path:
         return None
 
@@ -154,7 +170,7 @@ def generate_subtitles(path, languages, audio_language, sceneName, title, media_
         subz_mods = get_array_from(settings.general.subzero_mods)
         saved_any = False
 
-        if providers:
+        if providers or settings.translator.translate_fallback_enabled:
             if forced_minimum_score:
                 min_score = int(forced_minimum_score) + 1
             for language in language_set:
@@ -203,7 +219,7 @@ def generate_subtitles(path, languages, audio_language, sceneName, title, media_
                                     logging.debug(f"BAZARR found an embedded subtitle for "
                                                   f"{parse_language_object(language)}; skipping external providers.")
 
-                        if not (downloaded_subtitles and any(downloaded_subtitles.values())):
+                        if providers and not (downloaded_subtitles and any(downloaded_subtitles.values())):
                             downloaded_subtitles = download_best_subtitles(videos={video},
                                                                            languages={language},
                                                                            pool_instance=pool,
@@ -215,7 +231,23 @@ def generate_subtitles(path, languages, audio_language, sceneName, title, media_
                         if (not (downloaded_subtitles and any(downloaded_subtitles.values())) and
                                 settings.translator.translate_fallback_enabled and
                                 lang_alpha2 != settings.translator.translate_fallback_source_language):
-                            downloaded_subtitles = download_best_subtitles(
+                            source_lang = settings.translator.translate_fallback_source_language
+                            local_source = _find_external_fallback_source(video, source_lang, media_type,
+                                                                          language.forced, hi_mode)
+                            if local_source:
+                                translated_path = _translate_fallback_source(
+                                    video_path=path, source_srt_file=local_source['path'],
+                                    from_lang=source_lang, to_lang=lang_alpha2,
+                                    forced=language.forced, hi=bool(local_source['hi']),
+                                    media_type='episode' if media_type == 'series' else 'movie',
+                                    sonarr_series_id=getattr(video, 'sonarrSeriesId', None),
+                                    sonarr_episode_id=getattr(video, 'sonarrEpisodeId', None),
+                                    radarr_id=getattr(video, 'radarrId', None),
+                                    original_format=original_format in (1, "1", "True", True),
+                                    job_id=job_id)
+                                saved_any = saved_any or bool(translated_path)
+                                continue
+                            downloaded_subtitles = providers and download_best_subtitles(
                                 videos={video},
                                 languages={Language(alpha3_from_alpha2(settings.translator.translate_fallback_source_language))},
                                 pool_instance=pool,
@@ -231,7 +263,7 @@ def generate_subtitles(path, languages, audio_language, sceneName, title, media_
                                 embedded_source = _find_embedded_fallback_source(
                                     video,
                                     settings.translator.translate_fallback_source_language,
-                                    media_type)
+                                    media_type, language.forced)
                                 if embedded_source:
                                     try:
                                         translated_path = _extract_and_translate_embedded_fallback(

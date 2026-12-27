@@ -2,7 +2,6 @@
 
 import json
 import logging
-import os
 import re
 import socket
 from ipaddress import ip_address, ip_network
@@ -18,9 +17,16 @@ from app.jobs_queue import jobs_queue, JobCanceled
 from languages.get_languages import language_from_alpha2, language_from_alpha3
 from radarr.history import history_log_movie
 from sonarr.history import history_log
+from subtitles.tools.output import staged_subtitle
 from ..core.translator_utils import add_translator_info, create_process_result
 
 logger = logging.getLogger(__name__)
+
+# Keep hosted credentials separate from the user-configurable endpoint.
+HOSTED_PROVIDERS = {
+    'openai': ('https://api.openai.com/v1', 'openai_cloud', 'OpenAI'),
+    'claude': ('https://api.anthropic.com/v1', 'claude', 'Claude'),
+}
 
 # Blocked even where ipaddress classifies them as private: "this network", link-local (cloud metadata
 # on IPv4 and IPv6), and the AWS IPv6 metadata range.
@@ -201,7 +207,13 @@ def _request_translation(cues, base_url, model, api_key, timeout, from_lang, to_
     }
     if capabilities is None:
         capabilities = {}
-    if capabilities.get('chat_template_kwargs', True):
+    if base_url.rstrip('/') == HOSTED_PROVIDERS['openai'][0]:
+        payload['max_completion_tokens'] = payload.pop('max_tokens')
+        del payload['temperature']
+    if base_url.rstrip('/') == HOSTED_PROVIDERS['claude'][0]:
+        del payload['temperature']
+    hosted = base_url.rstrip('/') in {url for url, _, _ in HOSTED_PROVIDERS.values()}
+    if not hosted and capabilities.get('chat_template_kwargs', True):
         payload['chat_template_kwargs'] = {'enable_thinking': False}
     headers = {'Content-Type': 'application/json'}
     token = (api_key or '').strip()
@@ -244,7 +256,8 @@ def _request_translation(cues, base_url, model, api_key, timeout, from_lang, to_
     translations_by_id = {}
     duplicate_ids = []
     for item in translated:
-        if not isinstance(item, dict) or type(item.get('id')) is not int or not isinstance(item.get('text'), str):
+        if (not isinstance(item, dict) or type(item.get('id')) is not int
+                or not isinstance(item.get('text'), str) or not item['text'].strip()):
             raise InvalidTranslationResponseError('Each translated cue must contain an integer id and string text')
         cue_id = item['id']
         if cue_id in translations_by_id:
@@ -273,7 +286,7 @@ def test_openai_compatible_connection(base_url, model, api_key='', timeout=30):
             api_key=api_key,
             timeout=timeout,
             from_lang='en',
-            to_lang='fra')
+            to_lang='slv')
     except requests.exceptions.HTTPError as error:
         status_code = error.response.status_code if error.response is not None else None
         if status_code in (401, 403):
@@ -296,6 +309,7 @@ class OpenAICompatibleTranslatorService:
 
     def __init__(self, source_srt_file, dest_srt_file, to_lang, media_type, sonarr_series_id,
                  sonarr_episode_id, radarr_id, forced, hi, video_path, from_lang, orig_to_lang, **kwargs):
+        self.provider = kwargs.get('provider', 'openai_compatible')
         self.source_srt_file = source_srt_file
         self.dest_srt_file = dest_srt_file
         self.to_lang = to_lang
@@ -311,8 +325,13 @@ class OpenAICompatibleTranslatorService:
         # Endpoint features learned from earlier batches of this job, so each batch does not re-probe them.
         self._endpoint_capabilities: dict[str, bool] = {}
 
-    @staticmethod
-    def _setting(name, default):
+    def _setting(self, name, default):
+        if self.provider in HOSTED_PROVIDERS:
+            endpoint, prefix, _ = HOSTED_PROVIDERS[self.provider]
+            if name == 'openai_base_url':
+                return endpoint
+            if name in ('openai_model', 'openai_api_key'):
+                name = name.replace('openai_', prefix + '_', 1)
         return getattr(settings.translator, name, default)
 
     @retry(exceptions=(requests.exceptions.RequestException,), tries=3, delay=1, backoff=2, jitter=(0, 1))
@@ -367,10 +386,17 @@ class OpenAICompatibleTranslatorService:
 
     def translate(self, job_id=None):
         try:
+            provider_name = 'OpenAI-compatible translator'
+            if self.provider in HOSTED_PROVIDERS:
+                provider_name = HOSTED_PROVIDERS[self.provider][2]
+                if not self._setting('openai_api_key', '').strip() or not self._setting('openai_model', '').strip():
+                    raise ValueError(f'Configure a {provider_name} model and API key before translating')
             subs = pysubs2.load(self.source_srt_file, encoding='utf-8')
-            cues = [line.text for line in subs]
+            cues = [line.text if line.is_text else "" for line in subs]
             batch_size = max(1, int(self._setting('openai_batch_size', 12)))
             lines = [i for i, cue in enumerate(cues) if cue.strip()]
+            if not lines:
+                raise ValueError("No subtitle cues to translate")
             jobs_queue.update_job_progress(job_id=job_id, progress_max=len(lines) or 1,
                                            progress_message=self.source_srt_file)
             for start in range(0, len(lines), batch_size):
@@ -380,13 +406,12 @@ class OpenAICompatibleTranslatorService:
                 for index, text in zip(indices, translated):
                     subs[index].text = text
                 jobs_queue.update_job_progress(job_id=job_id, progress_value=start + len(indices))
-            os.makedirs(os.path.dirname(self.dest_srt_file) or '.', exist_ok=True)
-            subs.save(self.dest_srt_file)
-            add_translator_info(self.dest_srt_file,
-                                f'# Subtitles translated with '
-                                f'{self._setting("openai_model", "OpenAI-compatible model")} # ')
+            jobs_queue.raise_if_cancel_requested(job_id)
+            with staged_subtitle(self.dest_srt_file) as temporary:
+                subs.save(temporary)
+                add_translator_info(temporary, f'# Subtitles translated with {self._setting("openai_model", provider_name)} # ')
             message = (f'{language_from_alpha2(self.from_lang)} subtitles translated to '
-                       f'{language_from_alpha3(self.to_lang)} using OpenAI-compatible translator.')
+                       f'{language_from_alpha3(self.to_lang)} using {provider_name}.')
             result = create_process_result(message, self.video_path, self.orig_to_lang, self.forced, self.hi,
                                            self.dest_srt_file, self.media_type)
             if self.media_type == 'episode':

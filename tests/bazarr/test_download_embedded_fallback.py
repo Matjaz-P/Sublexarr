@@ -84,6 +84,7 @@ def test_embedded_fallback_uses_shared_extractor_then_translates(mocker):
         media_type="movie",
         job_id=123,
         filename_suffix=".extracted",
+        for_translation=True,
     )
     translate.assert_called_once_with(
         video_path="/media/movie.mkv",
@@ -155,6 +156,7 @@ def _fallback_search(mocker):
     mocker.patch("subtitles.download._get_scores", return_value=(0, 100, {}))
     mocker.patch("subtitles.download.get_video", return_value=video)
     mocker.patch("subtitles.download.get_target_folder", return_value=None)
+    mocker.patch("subtitles.download.get_subtitles", return_value=[])
     download = mocker.patch("subtitles.download.download_best_subtitles")
     find_source = mocker.patch("subtitles.download._find_embedded_fallback_source", return_value=None)
     extract = mocker.patch("subtitles.download._extract_and_translate_embedded_fallback")
@@ -196,7 +198,7 @@ def test_generate_subtitles_uses_embedded_fallback_when_providers_miss(mocker):
 
     _run_fallback_search()
 
-    ctx.find_source.assert_called_once_with(ctx.video, "en", "movie")
+    ctx.find_source.assert_called_once_with(ctx.video, "en", "movie", False)
     ctx.extract.assert_called_once_with(
         subtitles_id=7,
         video_path="/media/Movie.mkv",
@@ -263,7 +265,7 @@ def test_generate_subtitles_skips_fallback_when_no_source_is_available(mocker):
 
     _run_fallback_search()
 
-    ctx.find_source.assert_called_once_with(ctx.video, "en", "movie")
+    ctx.find_source.assert_called_once_with(ctx.video, "en", "movie", False)
     ctx.extract.assert_not_called()
     ctx.save.assert_not_called()
     ctx.translate.assert_not_called()
@@ -286,6 +288,21 @@ def test_generate_subtitles_keeps_downloaded_source_when_translation_fails(mocke
     ctx.translate.assert_called_once()
     ctx.process.assert_not_called()
     assert "failed translating fallback subtitle" in caplog.text
+
+
+def test_fallback_prefers_existing_english_srt_over_downloading_another_copy(mocker, tmp_path):
+    ctx = _fallback_search(mocker)
+    ctx.download.return_value = {ctx.video: []}
+    path = tmp_path / "Movie.en.srt"
+    path.touch()
+    mocker.patch("subtitles.download.get_subtitles", return_value=[
+        {"path": str(path), "code2": "en", "forced": False, "hi": False},
+    ])
+    _run_fallback_search()
+    assert ctx.download.call_count == 1
+    assert ctx.translate.call_args.kwargs["source_srt_file"] == str(path)
+    ctx.save.assert_not_called()
+    ctx.extract.assert_not_called()
 
 
 def test_generate_subtitles_skips_fallback_when_target_is_source_language(mocker):

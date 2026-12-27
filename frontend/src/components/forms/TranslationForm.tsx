@@ -1,4 +1,4 @@
-import { FunctionComponent, useMemo } from "react";
+import { FunctionComponent, useEffect, useMemo, useRef } from "react";
 import {
   Alert,
   Button,
@@ -132,11 +132,6 @@ interface Props {
   onSubmit?: VoidFunction;
 }
 
-interface TranslationConfig {
-  service: string;
-  model: string;
-}
-
 const TranslationForm: FunctionComponent<Props> = ({
   selections,
   onSubmit,
@@ -150,7 +145,7 @@ const TranslationForm: FunctionComponent<Props> = ({
   const form = useForm({
     initialValues: {
       language: null as Language.Info | null,
-      originalFormat: true,
+      originalFormat: false,
     },
     validate: {
       language: FormUtils.validation(isObject, "Please select a language"),
@@ -161,13 +156,24 @@ const TranslationForm: FunctionComponent<Props> = ({
   const isGoogleTranslator = translatorType === "google_translate";
 
   const available = useMemo(() => {
-    // Only filter by translations if using Google Translate
-    if (isGoogleTranslator) {
-      return languages.filter((v) => v.code2 in translations);
-    }
-    // For other translators, return all enabled languages
-    return languages;
-  }, [languages, isGoogleTranslator]);
+    return (languages ?? []).filter(
+      (language) =>
+        (!isGoogleTranslator || language.code2 in translations) &&
+        !selections.some((s) => s.language === language.code2),
+    );
+  }, [languages, isGoogleTranslator, selections]);
+
+  const preferred = settings.data?.translator?.preferred_target
+    ?.trim()
+    .toLowerCase();
+  const initialized = useRef(false);
+  const { setFieldValue } = form;
+  useEffect(() => {
+    if (initialized.current || !preferred || !available.length) return;
+    initialized.current = true;
+    const target = available.find((language) => language.code2 === preferred);
+    if (target && !form.values.language) setFieldValue("language", target);
+  }, [available, preferred, form.values.language, setFieldValue]);
 
   const options = useSelectorOptions(
     available,
@@ -175,36 +181,18 @@ const TranslationForm: FunctionComponent<Props> = ({
     (v) => v.code2,
   );
 
-  const getTranslationConfig = (
-    settings: ReturnType<typeof useSystemSettings>,
-  ): TranslationConfig => {
-    const translatorType = settings?.data?.translator?.translator_type;
-    const defaultConfig: TranslationConfig = {
-      service: "Google Translate",
-      model: "",
-    };
-
-    switch (translatorType) {
-      case "gemini":
-        return {
-          ...defaultConfig,
-          service: "Gemini",
-          model: ` (${settings?.data?.translator?.gemini_model || ""})`,
-        };
-      case "lingarr":
-        return {
-          ...defaultConfig,
-          service: "Lingarr",
-        };
-      default:
-        return defaultConfig;
-    }
+  const translator = settings.data?.translator;
+  const services: Record<string, [string, string?]> = {
+    gemini: ["Google Gemini", translator?.gemini_model],
+    openai: ["OpenAI", translator?.openai_cloud_model],
+    claude: ["Anthropic Claude", translator?.claude_model],
+    openai_compatible: ["OpenAI-compatible API", translator?.openai_model],
+    lingarr: ["Lingarr"],
+    google_translate: ["Google Translate"],
   };
-
-  // In the component, replace lines 167-185 with:
-  const config = getTranslationConfig(settings);
-  const translatorService = config.service;
-  const translatorModel = config.model;
+  const [service, model] = services[translatorType ?? ""] ?? [
+    "Configured translator",
+  ];
 
   return (
     <form
@@ -246,25 +234,35 @@ const TranslationForm: FunctionComponent<Props> = ({
         <LoadingOverlay visible={isPending} />
         <Alert>
           <div>
-            {translatorService}
-            {translatorModel} will be used.
+            {service}
+            {model ? ` (${model})` : ""} will be used.
           </div>
           <div>
-            You can choose translation service in the subtitles settings.
+            Change the service under Settings → Providers → Translation.
           </div>
         </Alert>
         {isGoogleTranslator && (
           <Alert variant="outline">
-            Enabled languages not listed here are unsupported by{" "}
-            {translatorService}.
+            Enabled languages not listed here are unsupported by {service}.
           </Alert>
         )}
-        <Selector {...options} {...form.getInputProps("language")}></Selector>
-        <Switch
-          label="Preserve original format"
-          description="Keep the source subtitle format (e.g. .ass, .vtt) instead of converting to .srt."
-          {...form.getInputProps("originalFormat", { type: "checkbox" })}
-        ></Switch>
+        <Selector
+          label="Translate to"
+          placeholder="Choose an enabled language"
+          {...options}
+          {...form.getInputProps("language")}
+        ></Selector>
+        {translatorType === "gemini" ? (
+          <Alert variant="outline">
+            Saves a separate UTF-8 SRT file with the original timing.
+          </Alert>
+        ) : (
+          <Switch
+            label="Preserve original format"
+            description="Keep the source subtitle format (e.g. .ass, .vtt) instead of converting to .srt."
+            {...form.getInputProps("originalFormat", { type: "checkbox" })}
+          ></Switch>
+        )}
         <Divider></Divider>
         <Button type="submit" loading={isPending}>
           Start

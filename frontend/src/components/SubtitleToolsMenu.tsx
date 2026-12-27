@@ -2,6 +2,7 @@ import { FunctionComponent, ReactElement, useCallback, useMemo } from "react";
 import { Divider, List, Menu, MenuProps, ScrollArea } from "@mantine/core";
 import {
   faBoxOpen,
+  faFileLines,
   faSearch,
   faTrash,
 } from "@fortawesome/free-solid-svg-icons";
@@ -58,6 +59,12 @@ const SubtitleToolsMenu: FunctionComponent<Props> = ({
   const showTools = isExternalOnly;
   const showSearch = selections.length === 0;
   const showExtract = isSingleEmbedded;
+  const showConvert =
+    isSingleEmbedded ||
+    (isExternalOnly &&
+      selections.every((s) =>
+        /\.(ass|ssa|vtt|sami|smi|ttml)$/i.test(s.path ?? ""),
+      ));
   const showEmbeddedTranslate = isSingleEmbedded;
   const showDelete = isExternalOnly;
 
@@ -106,6 +113,14 @@ const SubtitleToolsMenu: FunctionComponent<Props> = ({
         )}
         {(showSearch || showExtract || showDelete) && (
           <Menu.Label>Actions</Menu.Label>
+        )}
+        {showConvert && (
+          <Menu.Item
+            leftSection={<FontAwesomeIcon icon={faFileLines} />}
+            onClick={() => process("convert_srt", "Convert to SRT")}
+          >
+            Convert to SRT
+          </Menu.Item>
         )}
         {showSearch && (
           <Menu.Item

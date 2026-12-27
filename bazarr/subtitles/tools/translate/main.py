@@ -27,7 +27,8 @@ def extract_and_translate_embedded(subtitles_id, media_type, video_path, from_la
         return
 
     from subtitles.embedded import extract_embedded_subtitle
-    subtitles_path = extract_embedded_subtitle(subtitles_id=subtitles_id, media_type=media_type, job_id=job_id)
+    subtitles_path = extract_embedded_subtitle(subtitles_id=subtitles_id, media_type=media_type, job_id=job_id,
+                                               for_translation=True)
     if not subtitles_path:
         logging.error(f'BAZARR was unable to extract embedded subtitles track id {subtitles_id}, '
                       f'aborting translation')
@@ -116,6 +117,9 @@ def translate_subtitles_file(video_path, source_srt_file, from_lang, to_lang, fo
             # re-indexes the translated sidecar in the download workflow instead.
             postprocess_subtitles(dest_srt_file, media_type, metadata,
                                   sonarr_episode_id if media_type == 'episode' else radarr_id)
+        jobs_queue.update_job_name(job_id=job_id,
+                                   new_job_name=f'Translated from {from_lang.upper()} to {to_lang.upper()} using '
+                                                f'{translator_type.replace("_", " ").title()}')
         return result
 
     except JobCanceled:
@@ -125,8 +129,3 @@ def translate_subtitles_file(video_path, source_srt_file, from_lang, to_lang, fo
     except Exception as e:
         logging.error(f'Translation failed: {str(e)}', exc_info=True)
         raise
-
-    finally:
-        jobs_queue.update_job_name(job_id=job_id,
-                                   new_job_name=f'Translated from {from_lang.upper()} to {to_lang.upper()} using '
-                                                f'{settings.translator.translator_type.replace("_", " ").title()}')

@@ -44,6 +44,7 @@ const baseSettings = {
   },
   translator: {
     translator_type: "gemini",
+    gemini_model: "gemini-3.1-flash-lite",
     gemini_keys: ["key1"],
   },
 } as unknown as Settings;
@@ -146,6 +147,24 @@ describe("SettingsProvidersTranslationView", () => {
         color: "success",
       }),
     );
+  });
+
+  it("tests the selected Gemini model and first key without a custom URL", async () => {
+    mockTestTranslator.mockResolvedValueOnce({
+      success: true,
+      message: "Dobro jutro!",
+    });
+    renderPage();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Test Connection" }),
+    );
+    expect(mockTestTranslator).toHaveBeenCalledWith({
+      provider: "gemini",
+      baseUrl: "",
+      model: "gemini-3.1-flash-lite",
+      apiKey: "key1",
+      timeout: 30,
+    });
   });
 
   it("shows the endpoint error returned by the connection test", async () => {

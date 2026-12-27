@@ -5,6 +5,12 @@ bazarr.pid
 /venv
 /data
 /bin
+/.env
+/.env.*
+!/.env.example
+/subtitle-samples/
+/deploy-output/
+/.docker-test/
 
 # IDE
 .idea

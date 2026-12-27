@@ -49,6 +49,36 @@ def test_patch_refuses_unindexed_subtitles_path(api_client, api_key, subtitle, i
     episode_lookup.assert_not_called()
 
 
+def test_convert_srt_queues_only_indexed_source_and_refuses_overwrite(
+        api_client, api_key, indexed_subtitles, episode_lookup, tmp_path, mocker):
+    source = tmp_path / "show.en.vtt"
+    source.write_text("WEBVTT\n\n00:00:00.500 --> 00:00:02.500\nHi\n", encoding="utf-8")
+    form = {"action": "convert_srt", "language": "en", "path": str(source), "type": "episode", "id": "1"}
+    headers = {"X-API-KEY": api_key}
+    enqueue = mocker.patch("subtitles.tools.convert.jobs_queue.feed_jobs_pending_queue", return_value=77)
+    assert api_client.patch("/api/subtitles", data=form, headers=headers).status_code == 404
+    enqueue.assert_not_called()
+    indexed_subtitles(str(source))
+    assert api_client.patch("/api/subtitles", data=form, headers=headers).status_code == 204
+    assert enqueue.call_args.kwargs["func"] == "convert_external_subtitle"
+    assert enqueue.call_args.kwargs["kwargs"]["source"] == str(source)
+    source.with_suffix(".srt").touch()
+    assert api_client.patch("/api/subtitles", data=form, headers=headers).status_code == 409
+    enqueue.assert_called_once()
+
+
+def test_convert_srt_validates_embedded_track(api_client, api_key, episode_lookup, mocker):
+    form = {"action": "convert_srt", "language": "en", "subtitles_id": 45, "type": "episode", "id": "1"}
+    headers = {"X-API-KEY": api_key}
+    extract = mocker.patch("api.subtitles.subtitles.extract_embedded_subtitle")
+    tracks = mocker.patch("api.subtitles.subtitles.get_subtitles", return_value=[])
+    assert api_client.patch("/api/subtitles", data=form, headers=headers).status_code == 400
+    extract.assert_not_called()
+    tracks.return_value = [{"id": 45, "path": None, "code2": "en", "embedded_track_id": 3}]
+    assert api_client.patch("/api/subtitles", data=form, headers=headers).status_code == 204
+    extract.assert_called_once_with(subtitles_id=45, media_type="episode", as_srt=True)
+
+
 def test_patch_refuses_unindexed_sync_reference(api_client, api_key, subtitle, indexed_subtitles, episode_lookup,
                                                 tmp_path):
     indexed_subtitles(str(subtitle))
@@ -82,12 +112,11 @@ def test_patch_accepts_indexed_subtitles_path(api_client, api_key, subtitle, ind
 def test_patch_accepts_indexed_path_sent_in_mapped_form(api_client, api_key, subtitle, indexed_subtitles,
                                                         episode_lookup):
     # The index stores the Sonarr-side path; the UI sends the local path that path mapping produces
+    from utilities.path_mappings import PathMappings
+
     indexed_subtitles("/sonarr/show.en.srt")
-    mapping = mock.MagicMock(
-        path_replace=lambda p: p, path_replace_movie=lambda p: p,
-        path_replace_reverse=lambda p: p.replace(str(subtitle.parent), "/sonarr"),
-        path_replace_reverse_movie=lambda p: p.replace(str(subtitle.parent), "/sonarr"),
-    )
+    mapping = PathMappings()
+    mapping.path_mapping_series = [("/sonarr", str(subtitle.parent))]
 
     with mock.patch("api.subtitles.subtitles.path_mappings", mapping):
         response = _sync(api_client, api_key, subtitle)

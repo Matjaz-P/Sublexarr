@@ -259,7 +259,8 @@ class SystemWebhookTest(Resource):
 class SystemTranslatorTest(Resource):
     @authenticate
     def post(self):
-        """Test an OpenAI-compatible translator using the submitted, unsaved settings."""
+        """Test a translator using the submitted, unsaved settings."""
+        provider = request.form.get('provider') or 'openai_compatible'
         base_url = (request.form.get('base_url') or '').strip()
         model = (request.form.get('model') or '').strip()
         api_key = request.form.get('api_key') or ''
@@ -270,18 +271,24 @@ class SystemTranslatorTest(Resource):
 
         if timeout < 1:
             return {'data': {'success': False, 'message': 'Timeout must be a positive number of seconds'}}
-        if not base_url or not model:
+        if provider == 'openai_compatible' and (not base_url or not model):
             return {'data': {'success': False, 'message': 'Enter an API base URL and model before testing'}}
+        if provider != 'openai_compatible' and (not model or not api_key.strip()):
+            return {'data': {'success': False, 'message': 'Enter a model and API key before testing'}}
 
         try:
-            from subtitles.tools.translate.services.openai_compatible_translator import \
-                test_openai_compatible_connection
-
-            translation = test_openai_compatible_connection(
-                base_url=base_url,
-                model=model,
-                api_key=api_key,
-                timeout=timeout)
+            if provider == 'gemini':
+                from subtitles.tools.translate.services.gemini_translator import test_gemini_connection
+                translation = test_gemini_connection(model, api_key, timeout)
+            else:
+                from subtitles.tools.translate.services.openai_compatible_translator import (
+                    HOSTED_PROVIDERS, test_openai_compatible_connection)
+                if provider in HOSTED_PROVIDERS:
+                    base_url = HOSTED_PROVIDERS[provider][0]
+                elif provider != 'openai_compatible':
+                    raise ValueError('Unknown translation provider')
+                translation = test_openai_compatible_connection(
+                    base_url=base_url, model=model, api_key=api_key, timeout=timeout)
         except (RuntimeError, ValueError) as error:
             return {'data': {'success': False, 'message': str(error)}}
         except Exception:

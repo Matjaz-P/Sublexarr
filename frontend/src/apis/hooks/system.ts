@@ -384,6 +384,7 @@ export const useLapseTestMutation = () =>
 export const useOpenAICompatibleTranslatorTestMutation = () =>
   useMutation({
     mutationFn: (data: {
+      provider?: string;
       baseUrl: string;
       model: string;
       apiKey: string;
