@@ -46,7 +46,7 @@ const SettingsRadarrView: FunctionComponent = () => {
           <Check label="SSL" settingKey="settings-radarr-ssl"></Check>
           <URLTestButton category="radarr"></URLTestButton>
           <Message>
-            Bazarr reads from Radarr through its API and listens to Radarr's
+            Sublexarr reads from Radarr through its API and listens to Radarr's
             read-only SignalR feed for live updates. It cannot change anything
             through that feed.{" "}
             <Anchor href={SignalRHelpUrl} target="_blank" rel="noreferrer">
@@ -60,7 +60,7 @@ const SettingsRadarrView: FunctionComponent = () => {
             settingKey="settings-radarr-movies_sync_on_live"
           ></Check>
           <Message>
-            When Bazarr connects or reconnects to Radarr, run a movies
+            When Sublexarr connects or reconnects to Radarr, run a movies
             synchronization to make sure that we're up-to-date.
           </Message>
           <Chips
@@ -94,8 +94,8 @@ const SettingsRadarrView: FunctionComponent = () => {
             <Message>
               If enabled, only movies with a monitored status in Radarr will be
               synced. If you make changes to a specific unmonitored Radarr movie
-              and you want Bazarr to know about those changes, simply toggle the
-              monitored status back on in Radarr and Bazarr will sync any
+              and you want Sublexarr to know about those changes, simply toggle
+              the monitored status back on in Radarr and Sublexarr will sync any
               changes.
             </Message>
           </CollapseBox>
@@ -105,8 +105,8 @@ const SettingsRadarrView: FunctionComponent = () => {
             settingKey="settings-radarr-defer_search_signalr"
           ></Check>
           <Message>
-            If enabled, this option will prevent Bazarr from searching subtitles
-            as soon as movies are imported.
+            If enabled, this option will prevent Sublexarr from searching
+            subtitles as soon as movies are imported.
           </Message>
           <Message>
             Search can be triggered using this command

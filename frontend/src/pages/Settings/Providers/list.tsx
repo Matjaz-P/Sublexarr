@@ -188,7 +188,7 @@ export const ProviderList: Readonly<ProviderInfo[]> = [
     key: "bsplayer",
     name: "BSplayer",
     description:
-      "Provider removed from Bazarr because it was causing too many issues.\nIt will always return no subtitles.",
+      "Provider removed from Sublexarr because it was causing too many issues.\nIt will always return no subtitles.",
   },
   {
     key: "cinemaz",
@@ -414,7 +414,7 @@ export const ProviderList: Readonly<ProviderInfo[]> = [
     key: "napiprojekt",
     description: "Polish Subtitles Provider",
     message:
-      "Hash-only search is a temporary workaround for catalogue search failures. It searches only for subtitles matching your video file's fingerprint and may return fewer results. Subtitles visible on the NapiProjekt website may not appear in Bazarr. Author filters are ignored while enabled.",
+      "Hash-only search is a temporary workaround for catalogue search failures. It searches only for subtitles matching your video file's fingerprint and may return fewer results. Subtitles visible on the NapiProjekt website may not appear in Sublexarr. Author filters are ignored while enabled.",
     inputs: [
       {
         type: "switch",
@@ -618,7 +618,7 @@ export const ProviderList: Readonly<ProviderInfo[]> = [
     key: "subsdump",
     name: "SubsDump",
     description:
-      "Connect Bazarr to a self-hosted SubsDump instance for fast subtitle search and downloads from your local Subscene archive.",
+      "Connect Sublexarr to a self-hosted SubsDump instance for fast subtitle search and downloads from your local Subscene archive.",
     message: (
       <Anchor
         href="https://github.com/D3lphi3r/SubsDump"

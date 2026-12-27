@@ -48,7 +48,7 @@ const SettingsSonarrView: FunctionComponent = () => {
           <Check label="SSL" settingKey="settings-sonarr-ssl"></Check>
           <URLTestButton category="sonarr"></URLTestButton>
           <Message>
-            Bazarr reads from Sonarr through its API and listens to Sonarr's
+            Sublexarr reads from Sonarr through its API and listens to Sonarr's
             read-only SignalR feed for live updates. It cannot change anything
             through that feed.{" "}
             <Anchor href={SignalRHelpUrl} target="_blank" rel="noreferrer">
@@ -62,7 +62,7 @@ const SettingsSonarrView: FunctionComponent = () => {
             settingKey="settings-sonarr-series_sync_on_live"
           ></Check>
           <Message>
-            When Bazarr connects or reconnects to Sonarr, run a series and
+            When Sublexarr connects or reconnects to Sonarr, run a series and
             episodes synchronization to make sure that we're up-to-date.
           </Message>
           <Chips
@@ -106,9 +106,9 @@ const SettingsSonarrView: FunctionComponent = () => {
             <Message>
               If enabled, only series with a monitored status in Sonarr will be
               synced. If you make changes to a specific unmonitored Sonarr
-              series and you want Bazarr to know about those changes, simply
-              toggle the monitored status back on in Sonarr and Bazarr will sync
-              any changes.
+              series and you want Sublexarr to know about those changes, simply
+              toggle the monitored status back on in Sonarr and Sublexarr will
+              sync any changes.
             </Message>
             <Check
               label="Sync Only Monitored Episodes"
@@ -121,9 +121,9 @@ const SettingsSonarrView: FunctionComponent = () => {
               <Message>
                 If enabled, only episodes with a monitored status in Sonarr will
                 be synced. If you make changes to a specific unmonitored Sonarr
-                episode (or season) and you want Bazarr to know about those
+                episode (or season) and you want Sublexarr to know about those
                 changes, simply toggle the monitored status back on in Sonarr
-                and Bazarr will sync any changes. This setting is especially
+                and Sublexarr will sync any changes. This setting is especially
                 helpful for long running TV series with many seasons and many
                 episodes, but that are still actively producing new episodes
                 (e.g. Saturday Night Live).
@@ -135,8 +135,8 @@ const SettingsSonarrView: FunctionComponent = () => {
             settingKey="settings-sonarr-defer_search_signalr"
           ></Check>
           <Message>
-            If enabled, this option will prevent Bazarr from searching subtitles
-            as soon as episodes are imported.
+            If enabled, this option will prevent Sublexarr from searching
+            subtitles as soon as episodes are imported.
           </Message>
           <Message>
             Search can be triggered using this command:

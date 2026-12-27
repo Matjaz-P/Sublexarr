@@ -29,7 +29,7 @@ def check_releases(job_id=None, startup=False, wait_for_completion=False):
         return
 
     releases = []
-    url_releases = 'https://api.github.com/repos/morpheus65535/Bazarr/releases?per_page=100'
+    url_releases = 'https://api.github.com/repos/Matjaz-P/Sublexarr/releases?per_page=20'
     try:
         logging.debug(f'BAZARR getting releases from Github: {url_releases}')
         r = requests.get(url_releases, allow_redirects=True, timeout=15)
@@ -48,10 +48,10 @@ def check_releases(job_id=None, startup=False, wait_for_completion=False):
             for asset in release['assets']:
                 if asset['name'] == 'bazarr.zip':
                     download_link = asset['browser_download_url']
-            if not download_link:
+            if not download_link and not args.no_update:
                 continue
-            releases.append({'name': release['name'],
-                             'body': release['body'],
+            releases.append({'name': release.get('tag_name') or release['name'],
+                             'body': release.get('body') or '',
                              'date': release['published_at'],
                              'prerelease': release['prerelease'],
                              'download_link': download_link})

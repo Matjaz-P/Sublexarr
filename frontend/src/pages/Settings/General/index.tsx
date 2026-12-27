@@ -60,10 +60,11 @@ const SettingsGeneralView: FunctionComponent = () => {
           }
         ></Chips>
         <Message>
-          Host names Bazarr answers to, for example bazarr.lan or .example.lan
-          for a domain and its subdomains. Requests for other host names get 400
-          Bad Request. The listen address is always included. An empty list
-          accepts any host name, which leaves Bazarr open to DNS rebinding.
+          Host names Sublexarr answers to, for example sublexarr.lan or
+          .example.lan for a domain and its subdomains. Requests for other host
+          names get 400 Bad Request. The listen address is always included. An
+          empty list accepts any host name, which leaves Sublexarr open to DNS
+          rebinding.
         </Message>
         <Number
           label="Port"
@@ -87,8 +88,9 @@ const SettingsGeneralView: FunctionComponent = () => {
         <Message>Have a custom instance name as browser's tab title</Message>
         <Text label="Hostname" settingKey="settings-general-hostname"></Text>
         <Message>
-          Hostname or IP address to access Bazarr (ie: bazarr.mydomain.local or
-          192.168.0.100). Required for webhook security.
+          Hostname or IP address to access Sublexarr (ie:
+          sublexarr.mydomain.local or 192.168.0.100). Required for webhook
+          security.
         </Message>
       </Section>
       <Section header="Security">
@@ -113,8 +115,8 @@ const SettingsGeneralView: FunctionComponent = () => {
             settingKey="settings-auth-allow_iframe_embedding"
           ></Check>
           <Message>
-            Keep the login working when Bazarr is embedded in another site (e.g.
-            Home Assistant, Organizr). Only takes effect over HTTPS. Leave
+            Keep the login working when Sublexarr is embedded in another site
+            (e.g. Home Assistant, Organizr). Only takes effect over HTTPS. Leave
             disabled unless needed: it weakens protection against cross-site
             request forgery.
           </Message>
@@ -134,7 +136,7 @@ const SettingsGeneralView: FunctionComponent = () => {
             settingKey="settings-auth-oidc_redirect_uri"
           />
           <Message>
-            Your public HTTPS Bazarr URL followed by /auth/oidc/callback.
+            Your public HTTPS Sublexarr URL followed by /auth/oidc/callback.
             Include the base URL, if configured, and register this exact URI
             with your provider. The client must support PKCE with S256.
           </Message>
@@ -202,8 +204,8 @@ const SettingsGeneralView: FunctionComponent = () => {
           settingKey="settings-cors-enabled"
         ></Check>
         <Message>
-          Allow third parties to make requests towards your Bazarr installation.
-          Requires a restart of Bazarr when changed
+          Allow third parties to make requests towards your Sublexarr
+          installation. Requires a restart of Sublexarr when changed
         </Message>
         <Chips
           label="Trusted Networks"
@@ -216,14 +218,14 @@ const SettingsGeneralView: FunctionComponent = () => {
           IP addresses or CIDR networks of your reverse proxies, for example
           172.17.0.0/16 for the Docker bridge network or 192.168.1.10 for a
           single host. Use this when a proxy such as Caddy or Nginx terminates
-          HTTPS in front of Bazarr. Trusted Networks can set X-Forwarded-Proto,
-          which makes HTTPS work, and X-Forwarded-For, so login attempts are
-          throttled per real client. Requests from other addresses have their
-          forwarded headers ignored. Enter * only if the proxy address cannot be
-          pinned, since any client can then set its own X-Forwarded-For and
-          bypass login throttling. Leave empty if you do not use a reverse
-          proxy: Bazarr then accepts X-Forwarded-Proto from any client and logs
-          a warning. Changes apply without a restart.
+          HTTPS in front of Sublexarr. Trusted Networks can set
+          X-Forwarded-Proto, which makes HTTPS work, and X-Forwarded-For, so
+          login attempts are throttled per real client. Requests from other
+          addresses have their forwarded headers ignored. Enter * only if the
+          proxy address cannot be pinned, since any client can then set its own
+          X-Forwarded-For and bypass login throttling. Leave empty if you do not
+          use a reverse proxy: Sublexarr then accepts X-Forwarded-Proto from any
+          client and logs a warning. Changes apply without a restart.
         </Message>
       </Section>
       <Section header="Jobs Manager">
@@ -282,17 +284,6 @@ const SettingsGeneralView: FunctionComponent = () => {
             subdomains.
           </Message>
         </CollapseBox>
-      </Section>
-      <Section header="Analytics">
-        <Check label="Enable" settingKey="settings-analytics-enabled"></Check>
-        <Message>
-          Send anonymous usage information, nothing that can identify you. This
-          includes information on which providers you use, what languages you
-          search for, Bazarr, Python, Sonarr, Radarr and what OS version you are
-          using. We will use this information to prioritize features and bug
-          fixes. Please, keep this enabled as this is the only way we have to
-          better understand how you use Bazarr.
-        </Message>
       </Section>
     </Layout>
   );

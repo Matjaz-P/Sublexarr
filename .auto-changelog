@@ -1,5 +1,0 @@
-{
-  "template": "./changelog-dev.hbs",
-  "ignoreCommitPattern": "^(Release|no log:|Merge.remote-tracking).*",
-  "sortCommits": "date-desc"
-}

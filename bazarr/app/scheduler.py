@@ -18,7 +18,6 @@ except ImportError:
 from dateutil import tz
 import logging
 
-from app.announcements import get_announcements_to_file
 from sonarr.sync.series import update_series
 from radarr.sync.movies import update_movies
 from subtitles.indexer.movies import movies_full_scan_subtitles
@@ -33,10 +32,7 @@ from .config import settings
 from .get_args import args
 from .event_handler import event_stream
 
-if not args.no_update:
-    from .check_update import check_if_new_update, check_releases
-else:
-    from .check_update import check_releases
+from .check_update import check_releases
 
 from dateutil.relativedelta import relativedelta
 
@@ -135,7 +131,7 @@ class Scheduler:
                 return NO_INTERVAL
             strings = []
             for period_name, period_seconds in periods:
-                if seconds > period_seconds:
+                if seconds >= period_seconds:
                     period_value, seconds = divmod(seconds, period_seconds)
                     has_s = 's' if period_value > 1 else ''
                     strings.append("%s %s%s" % (period_value, period_name, has_s))
@@ -277,31 +273,10 @@ class Scheduler:
                     replace_existing=True, kwargs=dict(wait_for_completion=True))
 
     def __update_bazarr_task(self):
-        if not args.no_update and os.environ["BAZARR_VERSION"] not in ['', 'unknown']:
-            task_name = 'Update Bazarr'
-
-            if settings.general.auto_update:
-                self.aps_scheduler.add_job(
-                    check_if_new_update, 'interval', hours=6, max_instances=1, coalesce=True,
-                    misfire_grace_time=15, id='update_bazarr', name=task_name, replace_existing=True)
-            else:
-                self.aps_scheduler.add_job(
-                    check_if_new_update, 'cron', year=in_a_century(), hour=4, id='update_bazarr', name=task_name,
-                    replace_existing=True)
-                self.aps_scheduler.add_job(
-                    check_releases, 'interval', hours=3, max_instances=1, coalesce=True, misfire_grace_time=15,
-                    id='update_release', name='Update Release Info', replace_existing=True,
-                    kwargs=dict(wait_for_completion=True))
-
-        else:
-            self.aps_scheduler.add_job(
-                check_releases, 'interval', hours=3, max_instances=1, coalesce=True, misfire_grace_time=15,
-                id='update_release', name='Update Release Info', replace_existing=True,
-                kwargs=dict(wait_for_completion=True))
-
+        # Only retrieve release notes. Installing updates is an operator action.
         self.aps_scheduler.add_job(
-            get_announcements_to_file, 'interval', hours=6, max_instances=1, coalesce=True, misfire_grace_time=15,
-            id='update_announcements', name='Update Announcements File', replace_existing=True,
+            check_releases, 'interval', hours=24, max_instances=1, coalesce=True, misfire_grace_time=15,
+            id='update_release', name='Update Release Info', replace_existing=True,
             kwargs=dict(wait_for_completion=True))
 
     def __search_wanted_subtitles_task(self):

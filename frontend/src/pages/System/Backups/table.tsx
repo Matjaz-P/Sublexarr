@@ -78,8 +78,8 @@ const Table: FunctionComponent<Props> = ({ backups }) => {
                   children: (
                     <Text size="sm">
                       Are you sure you want to restore the backup ({filename})?
-                      Bazarr will automatically restart and reload the UI during
-                      the restore process.
+                      Sublexarr will automatically restart and reload the UI
+                      during the restore process.
                     </Text>
                   ),
                   labels: { confirm: "Restore", cancel: "Cancel" },

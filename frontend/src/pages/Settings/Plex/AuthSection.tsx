@@ -156,8 +156,8 @@ const AuthSection = () => {
       <Stack gap="xs">
         <Message>
           Connect your Plex account to enable secure, automated integration with
-          Bazarr. Manual configuration is available via config.yaml if OAuth is
-          not suitable.
+          Sublexarr. Manual configuration is available via config.yaml if OAuth
+          is not suitable.
         </Message>
         {authError && (
           <Alert color="danger" variant="light">

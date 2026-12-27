@@ -38,7 +38,9 @@ describe("Authentication", () => {
     setupUseSystem();
     customRender(<Authentication />);
 
-    expect(screen.getByRole("heading", { name: "Bazarr" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Sublexarr" }),
+    ).toBeInTheDocument();
     expect(
       screen.getByLabelText(/Username/i, { selector: "input" }),
     ).toBeInTheDocument();
@@ -75,7 +77,7 @@ describe("Authentication", () => {
     customRender(<Authentication />);
 
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Your account does not have access to Bazarr.",
+      "Your account does not have access to Sublexarr.",
     );
     expect(
       screen.getByRole("link", { name: "Sign in with OpenID Connect" }),

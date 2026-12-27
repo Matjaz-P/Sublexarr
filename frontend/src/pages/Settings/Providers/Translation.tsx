@@ -194,8 +194,9 @@ const SettingsProvidersTranslationView: FunctionComponent = () => {
             min={1}
           />
           <Message>
-            Maximum time Bazarr waits for Lingarr to translate a whole subtitle
-            file. Increase it for slow models; the default is 1920 (32 minutes).
+            Maximum time Sublexarr waits for Lingarr to translate a whole
+            subtitle file. Increase it for slow models; the default is 1920 (32
+            minutes).
           </Message>
         </CollapseBox>
         <CollapseBox
@@ -254,7 +255,7 @@ const SettingsProvidersTranslationView: FunctionComponent = () => {
             settingKey="settings-translator-translate_fallback_source_language"
           />
           <Message>
-            The default is English (en). Bazarr first looks for a matching
+            The default is English (en). Sublexarr first looks for a matching
             external subtitle, then tries to download one or extract an embedded
             track. Each translation uses your selected service and its quota.
           </Message>

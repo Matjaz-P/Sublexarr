@@ -56,7 +56,7 @@ const setupMocks = (
     data: { ...baseStatus, ...status },
     isLoading: false,
   });
-  mockedUseInstanceName.mockReturnValue("Bazarr");
+  mockedUseInstanceName.mockReturnValue("Sublexarr");
 };
 
 const renderPage = (
@@ -77,7 +77,7 @@ describe("SystemStatusView", () => {
       bazarr_version: "1.2.3",
     });
 
-    expect(await screen.findByText("Bazarr Version")).toBeInTheDocument();
+    expect(await screen.findByText("Sublexarr Version")).toBeInTheDocument();
     expect(screen.getByText("1.2.3")).toBeInTheDocument();
     expect(screen.getByText("Sonarr is not running")).toBeInTheDocument();
   });

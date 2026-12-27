@@ -215,7 +215,7 @@ export const validateLanguageMapping = (
     return {
       code: "chain",
       message:
-        "Mappings cannot be chained because Bazarr only applies one mapping at a time.",
+        "Mappings cannot be chained because Sublexarr only applies one mapping at a time.",
     };
   }
   return undefined;

@@ -79,8 +79,8 @@ const SettingsSubtitlesFilesView: FunctionComponent = () => {
           settingKey="settings-general-enable_strm_support"
         ></Check>
         <Message>
-          Enable support for .strm files. Bazarr will read the stream URL from
-          the file and analyze it for embedded tracks.
+          Enable support for .strm files. Sublexarr will read the stream URL
+          from the file and analyze it for embedded tracks.
         </Message>
         <Check
           label="Treat Embedded Subtitles as Downloaded"
@@ -105,8 +105,8 @@ const SettingsSubtitlesFilesView: FunctionComponent = () => {
           ></Check>
           <Message>
             Leave this off to use Convert to SRT on embedded PGS subtitles.
-            Bitmap conversion uses local OCR and requires Tesseract language data
-            for the source language.
+            Bitmap conversion uses local OCR and requires Tesseract language
+            data for the source language.
           </Message>
           <Check
             label="Ignore Embedded VobSub Subtitles"

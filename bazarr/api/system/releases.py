@@ -12,7 +12,7 @@ from app.get_args import args
 
 from ..utils import authenticate
 
-api_ns_system_releases = Namespace('System Releases', description='List Bazarr releases from Github')
+api_ns_system_releases = Namespace('System Releases', description='List Sublexarr releases from Github')
 
 
 @api_ns_system_releases.route('system/releases')
@@ -30,7 +30,7 @@ class SystemReleases(Resource):
     @api_ns_system_releases.response(200, 'Success')
     @api_ns_system_releases.response(401, 'Not Authenticated')
     def get(self):
-        """Get Bazarr releases"""
+        """Get Sublexarr releases"""
         filtered_releases = []
         try:
             with io.open(os.path.join(args.config_dir, 'config', 'releases.txt'), 'r', encoding='UTF-8') as f:

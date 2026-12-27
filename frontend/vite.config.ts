@@ -36,15 +36,15 @@ export default defineConfig(({ mode, command }) => {
         },
         registerType: "autoUpdate",
         includeAssets: [
-          `${imagesFolder}/favicon.ico`,
+          `${imagesFolder}/sublexarr.svg`,
           `${imagesFolder}/apple-touch-icon-180x180.png`,
         ],
         manifest: {
-          name: "Bazarr",
-          short_name: "Bazarr",
+          name: "Sublexarr",
+          short_name: "Sublexarr",
           description:
-            "Bazarr is a companion application to Sonarr and Radarr. It manages and downloads subtitles based on your requirements.",
-          theme_color: "#be4bdb",
+            "Manage, translate and convert subtitles for your Sonarr and Radarr libraries.",
+          theme_color: "#087d73",
           icons: [
             {
               src: `${imagesFolder}/pwa-64x64.png`,
@@ -60,36 +60,6 @@ export default defineConfig(({ mode, command }) => {
               src: `${imagesFolder}/pwa-512x512.png`,
               sizes: "512x512",
               type: "image/png",
-            },
-          ],
-          screenshots: [
-            {
-              src: `/${imagesFolder}/pwa-wide-series-list.jpeg`,
-              sizes: "1447x1060",
-              label: "Series List",
-              form_factor: "wide",
-              type: "image/jpeg",
-            },
-            {
-              src: `/${imagesFolder}/pwa-wide-series-overview.jpeg`,
-              sizes: "1447x1060",
-              label: "Series Overview",
-              form_factor: "wide",
-              type: "image/jpeg",
-            },
-            {
-              src: `/${imagesFolder}/pwa-narrow-series-list.jpeg`,
-              sizes: "491x973",
-              label: "Series List",
-              form_factor: "narrow",
-              type: "image/jpeg",
-            },
-            {
-              src: `/${imagesFolder}/pwa-narrow-series-overview.jpeg`,
-              sizes: "491x973",
-              label: "Series Overview",
-              form_factor: "narrow",
-              type: "image/jpeg",
             },
           ],
         },

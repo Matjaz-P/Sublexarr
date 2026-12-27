@@ -72,7 +72,7 @@ const SearchCompletion: FunctionComponent<SearchCompletionProps> = ({
   return (
     <Stack gap="xs">
       <Select
-        label="When should Bazarr stop searching?"
+        label="When should Sublexarr stop searching?"
         data={options}
         allowDeselect={false}
         value={cutoff === null ? noCutoffValue : String(cutoff)}
@@ -84,7 +84,7 @@ const SearchCompletion: FunctionComponent<SearchCompletionProps> = ({
       ></Select>
       <Text size="sm" c="dimmed">
         The stopping rule applies to the whole profile. Once it is satisfied,
-        Bazarr stops searching for every remaining requirement, not only the
+        Sublexarr stops searching for every remaining requirement, not only the
         later ones.
       </Text>
       <Text size="sm" c="dimmed">

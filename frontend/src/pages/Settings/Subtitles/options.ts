@@ -33,7 +33,7 @@ export const folderOptions: SelectorOption<string>[] = [
 export const embeddedSubtitlesParserOption: SelectorOption<string>[] = [
   {
     label:
-      "ffprobe (faster than mediainfo. Part of Bazarr installation already)",
+      "ffprobe (faster than mediainfo. Part of Sublexarr installation already)",
     value: "ffprobe",
   },
   {

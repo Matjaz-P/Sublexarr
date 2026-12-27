@@ -13,6 +13,7 @@ import { useDocumentTitle } from "@mantine/hooks";
 import { useSystemReleases } from "@/apis/hooks";
 import { useInstanceName } from "@/apis/hooks/site";
 import { QueryOverlay } from "@/components/async";
+import { GithubRepoRoot } from "@/constants";
 import { BuildKey } from "@/utilities";
 
 const parseIssueLinks = (text: string): ReactNode[] => {
@@ -23,7 +24,7 @@ const parseIssueLinks = (text: string): ReactNode[] => {
       return (
         <a
           key={idx}
-          href={`https://github.com/morpheus65535/bazarr/issues/${issueNumber}`}
+          href={`${GithubRepoRoot}/issues/${issueNumber}`}
           target="_blank"
           rel="noopener noreferrer"
         >
@@ -45,6 +46,11 @@ const SystemReleasesView: FunctionComponent = () => {
     <Container size="md" py={12}>
       <QueryOverlay result={releases}>
         <Stack gap="lg">
+          {data?.length === 0 && (
+            <Text c="dimmed">
+              No Sublexarr releases have been published yet.
+            </Text>
+          )}
           {data?.map((v, idx) => (
             <ReleaseCard key={BuildKey(idx, v.date)} {...v}></ReleaseCard>
           ))}

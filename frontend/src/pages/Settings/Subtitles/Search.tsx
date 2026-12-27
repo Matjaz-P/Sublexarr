@@ -22,7 +22,8 @@ const SettingsSubtitlesSearchView: FunctionComponent = () => {
           settingKey="settings-general-upgrade_subs"
         ></Check>
         <Message>
-          Schedule a task to upgrade subtitles previously downloaded by Bazarr.
+          Schedule a task to upgrade subtitles previously downloaded by
+          Sublexarr.
         </Message>
         <CollapseBox settingKey="settings-general-upgrade_subs">
           <Slider
@@ -63,8 +64,8 @@ const SettingsSubtitlesSearchView: FunctionComponent = () => {
           settingKey="settings-general-adaptive_searching"
         ></Check>
         <Message>
-          When enabled, Bazarr will skip searching providers for subtitles which
-          have been searched recently.
+          When enabled, Sublexarr will skip searching providers for subtitles
+          which have been searched recently.
         </Message>
         <CollapseBox settingKey="settings-general-adaptive_searching">
           <Selector
@@ -74,7 +75,7 @@ const SettingsSubtitlesSearchView: FunctionComponent = () => {
           ></Selector>
           <Message>
             The delay from the first search to adaptive searching taking effect.
-            During this time window Bazarr will continue to search for
+            During this time window Sublexarr will continue to search for
             subtitles, even if they have been searched for recently.
           </Message>
           <Selector
@@ -83,9 +84,9 @@ const SettingsSubtitlesSearchView: FunctionComponent = () => {
             options={adaptiveSearchingDeltaOption}
           ></Selector>
           <Message>
-            The delay between Bazarr searching for subtitles in adaptive search
-            mode. If the media has been searched for more recently than this
-            value, Bazarr will skip searching for subtitles.
+            The delay between Sublexarr searching for subtitles in adaptive
+            search mode. If the media has been searched for more recently than
+            this value, Sublexarr will skip searching for subtitles.
           </Message>
         </CollapseBox>
         <Check

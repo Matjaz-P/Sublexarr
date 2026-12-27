@@ -57,3 +57,7 @@ if not no_cli:
         args.no_update = True
 else:
     args = parser.parse_args(["-c", config_dir, "--no-update"])
+
+# Sublexarr is upgraded by replacing the image or checking out a new revision.
+# Retain the command-line option for compatibility with existing launchers.
+args.no_update = True

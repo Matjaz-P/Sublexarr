@@ -22,7 +22,7 @@ const SettingsNotificationsView: FunctionComponent = () => {
           >
             apprise
           </Anchor>
-          , the core of the Bazarr notification system.
+          , the core of the Sublexarr notification system.
         </Text>
         <Text>
           Please use the URL Builder on his{" "}

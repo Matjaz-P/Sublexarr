@@ -177,7 +177,7 @@ def _fallback_search(mocker):
     )
 
 
-def _run_fallback_search(job_id=99, target="fr"):
+def _run_fallback_search(job_id=99, target="fr", **options):
     return list(generate_subtitles(
         path="/media/Movie.mkv",
         languages=[(target, "False", "False")],
@@ -187,7 +187,29 @@ def _run_fallback_search(job_id=99, target="fr"):
         media_type="movie",
         profile_id=1,
         job_id=job_id,
+        **options,
     ))
+
+
+def test_upgrade_never_spends_quota_on_an_existing_sidecar(mocker):
+    ctx = _fallback_search(mocker)
+    ctx.download.return_value = {ctx.video: []}
+    external = mocker.patch("subtitles.download._find_external_fallback_source")
+    _run_fallback_search(is_upgrade=True)
+    ctx.download.assert_called_once()
+    external.assert_not_called()
+    ctx.find_source.assert_not_called()
+    ctx.translate.assert_not_called()
+
+
+def test_wrong_language_cannot_remove_upgraded_subtitle(mocker):
+    ctx = _fallback_search(mocker)
+    ctx.download.return_value = {ctx.video: [SimpleNamespace(format="srt", mods=None)]}
+    ctx.save.return_value = [SimpleNamespace(language=Language("eng"), matches=set(), storage_path="Movie.en.srt")]
+    remove = mocker.patch("subtitles.download._remove_superseded_subtitle")
+    _run_fallback_search(is_upgrade=True, previous_subtitles_to_delete="Movie.fr.srt")
+    remove.assert_not_called()
+    ctx.translate.assert_not_called()
 
 
 def test_generate_subtitles_uses_embedded_fallback_when_providers_miss(mocker):

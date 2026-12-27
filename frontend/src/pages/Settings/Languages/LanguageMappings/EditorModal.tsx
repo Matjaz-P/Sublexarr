@@ -369,7 +369,7 @@ const Editor: FunctionComponent<Props> = ({
                     : form.values.purpose === "subtitle-type-fallback" &&
                         targetLanguage
                       ? `${languageMappingVariantLabel(form.values.fallbackVariant)} ${targetLanguage.name} will satisfy Standard ${targetLanguage.name} requests.`
-                      : "Bazarr will apply this exact source-to-target conversion."}
+                      : "Sublexarr will apply this exact source-to-target conversion."}
                 </Text>
                 {encodedRules.map((encoded) => (
                   <Code key={encoded} block>

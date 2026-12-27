@@ -1,0 +1,10 @@
+# Sublexarr change log
+
+## Unreleased · 0.1.0-dev.1 · 2026-12-27
+
+- Established Sublexarr as an independently versioned GPLv3 fork of Bazarr 1.6.3. Preserved upstream history and disabled self-installation of upstream updates, online announcements and analytics reporting.
+- Added dedicated OpenAI and Claude options, an English-to-Slovenian test, and resumable Gemini translation with validated cue IDs and staged output.
+- Added local SRT conversion and optional bitmap OCR with bounded concurrency, output reuse and cancellation.
+- Prefer indexed external subtitles for translation fallback. Adapted [Bazarr's upgrade safeguard](https://github.com/morpheus65535/bazarr/commit/17f576dd49fd6ee8891e9de3860ccf6526b77d74) to keep fallback translations out of upgrade jobs and protect existing target files.
+- Backported the [documented upstream security fixes](SECURITY.md).
+- Added an isolated Docker Compose test profile, a standalone sample comparison, CI checks and a release-triggered GHCR workflow.

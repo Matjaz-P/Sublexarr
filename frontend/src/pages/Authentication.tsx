@@ -20,7 +20,7 @@ import { Environment } from "@/utilities";
 import styles from "./Authentication.module.scss";
 
 const Authentication: FunctionComponent = () => {
-  useDocumentTitle("Login - Bazarr");
+  useDocumentTitle("Login - Sublexarr");
   const { login, isLoggingIn } = useSystem();
   const [error, setError] = useState<string | null>(null);
   const oidc = Environment.authType === "oidc";
@@ -62,13 +62,14 @@ const Authentication: FunctionComponent = () => {
           <Stack gap="md">
             <Stack align="center" gap="xs">
               <Avatar
-                alt="Bazarr logo"
+                alt="Sublexarr logo"
                 size={64}
-                src={`${Environment.baseUrl}/images/logo128.png`}
+                radius={16}
+                src={`${Environment.baseUrl}/images/sublexarr.svg`}
               />
-              <Title order={3}>Bazarr</Title>
+              <Title order={3}>Sublexarr</Title>
               <Text c="dimmed" size="sm">
-                Sign in to continue
+                Sign in to manage your subtitles
               </Text>
             </Stack>
             <Divider />
@@ -77,7 +78,7 @@ const Authentication: FunctionComponent = () => {
                 {oidcError && (
                   <Alert aria-live="assertive" color="red" variant="light">
                     {oidcError === "denied"
-                      ? "Your account does not have access to Bazarr. Contact the administrator."
+                      ? "Your account does not have access to Sublexarr. Contact the administrator."
                       : "Unable to sign in. Try again or contact the administrator."}
                   </Alert>
                 )}

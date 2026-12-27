@@ -1,134 +1,52 @@
 <p align="center">
-  <img src="frontend/public/images/logo128.png" alt="Bazarr logo" width="96">
+  <img src="frontend/public/images/sublexarr.svg" width="88" alt="Sublexarr">
 </p>
+<h1 align="center">Sublexarr</h1>
+<p align="center">Subtitle management software for Sonarr, Radarr and Jellyfin.</p>
 
-<h1 align="center">Bazarr</h1>
+Sublexarr is an independently maintained fork of [Bazarr](https://github.com/morpheus65535/bazarr). It can translate English subtitles into Slovenian or another enabled language, convert existing text tracks to SRT, and read image-based subtitles locally.
 
-<p align="center">
-  A companion application to Sonarr and Radarr that manages and downloads subtitles based on your requirements.
-</p>
+**Development build.** Build from this repository for now. There is no published Sublexarr image or stable release yet. The local Compose setup starts with an isolated configuration and a read-only sample folder.
 
-<p align="center">
-  <a href="https://github.com/morpheus65535/bazarr/issues">
-    <img src="https://img.shields.io/github/issues/morpheus65535/bazarr.svg?style=flat-square" alt="GitHub issues"></a>
-  <a href="https://github.com/morpheus65535/bazarr/stargazers">
-    <img src="https://img.shields.io/github/stars/morpheus65535/bazarr.svg?style=flat-square" alt="GitHub stars"></a>
-  <a href="https://hub.docker.com/r/linuxserver/bazarr/">
-    <img src="https://img.shields.io/docker/pulls/linuxserver/bazarr.svg?style=flat-square" alt="Docker pulls - linuxserver"></a>
-  <a href="https://hub.docker.com/r/hotio/bazarr/">
-    <img src="https://img.shields.io/docker/pulls/hotio/bazarr.svg?style=flat-square" alt="Docker pulls - hotio"></a>
-  <a href="https://discord.gg/MH2e2eb">
-    <img src="https://img.shields.io/badge/discord-chat-MH2e2eb.svg?style=flat-square" alt="Discord"></a>
-</p>
+## Try it locally
 
-## About
+With Docker Compose and Linux containers, run the following in a directory where you want to clone the project.
 
-Bazarr is a companion application to Sonarr and Radarr. It manages and downloads subtitles based on your requirements. You define your preferences by TV show or movie, and Bazarr takes care of everything for you.
+```sh
+git clone https://github.com/Matjaz-P/Sublexarr.git
+cd Sublexarr
+mkdir subtitle-samples
+docker compose -f compose.yaml -f compose.build.yaml -f compose.local.yaml up --build --wait
+docker compose -f compose.yaml -f compose.build.yaml -f compose.local.yaml exec -T sublexarr cat /config/initial-password
+```
 
-Bazarr does not scan your disk to detect series and movies. It only manages the series and movies that are indexed in Sonarr and Radarr.
+Open [localhost:6768](http://127.0.0.1:6768/) and sign in as `admin` with that generated password. Change it in Settings. On Windows, `Docker-Test-Login.cmd` displays the initial password and opens the local app.
 
-## Links
+The web app imports movie and series metadata through Radarr and Sonarr. For a quick test without a library, use the [standalone sample translator](AI-SUBTITLES.md#compare-short-samples).
 
-| Resource | Link |
+## What the fork changes
+
+| Feature | Behavior |
 | --- | --- |
-| Documentation | [Wiki](https://wiki.bazarr.media) |
-| Support | [Discord](https://discord.gg/MH2e2eb) |
-| Bug reports | [GitHub Issues](https://github.com/morpheus65535/bazarr/issues) |
-| Feature requests | [Feature Upvote](http://features.bazarr.media) |
+| Translation | Gemini is the initial provider. There are dedicated OpenAI and Claude settings and support for self-hosted OpenAI-compatible endpoints. |
+| Quota handling | Completed Gemini batches can be resumed. Responses are checked against cue IDs before the translated file is published. Automatic fallback is opt-in. |
+| Local OCR | Convert embedded PGS and VobSub tracks to SRT using PyAV and Tesseract. The container includes English and Slovenian language data. |
+| Jellyfin | Create UTF-8 SRT sidecars while retaining the source. Playback compatibility still depends on the client and media codecs. |
+| Small servers | One local OCR task at a time, reusable recognized tracks, and configurable Compose resource limits. |
 
-## Support the project
+## Documentation
 
-At the request of some users, here is a way to show appreciation for the efforts made in the development of Bazarr:
+- [Docker Compose, storage and upgrades](DOCKER.md)
+- [Translation, OCR, standalone tests and Windows setup](AI-SUBTITLES.md)
+- [Development and release process](CONTRIBUTING.md)
+- [Security policy and upstream fixes](SECURITY.md)
 
-[![Donate](https://img.shields.io/badge/Donate-PayPal-green.svg)](https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=XHHRWXT9YB7WE&source=url)
+Report issues with this fork in [Sublexarr issues](https://github.com/Matjaz-P/Sublexarr/issues). Use the private channel in the security policy for security reports.
 
-## Major features
+## Origin and license
 
-- Support for major platforms: Windows, Linux, macOS, Raspberry Pi, etc.
-- Automatically add new series and episodes from Sonarr.
-- Automatically add new movies from Radarr.
-- Series- and movie-based subtitle language configuration.
-- Scan your existing library for internal and external subtitles and download any missing ones.
-- Keep a history of what was downloaded, from where, and when.
-- Manual search to download subtitles on demand.
-- Upgrade previously downloaded subtitles when a better one is found.
-- Delete external subtitles from disk.
-- Support for 184 subtitle languages, including forced/foreign subtitles depending on providers.
-- A beautiful UI based on Sonarr.
+Based on Bazarr 1.6.3, upstream commit [5406d98](https://github.com/morpheus65535/bazarr/commit/5406d98d5efa630f7f491216133d81905a819431). Copyright 2010–2026 Bazarr contributors. Thanks to the Bazarr maintainers and contributors for the original application.
 
-## Supported subtitle providers
+Modified by Matjaz-P and Sublexarr contributors on 2026-12-27. Changes include translation, OCR and subtitle conversion, provider settings, branding, update handling, security backports and deployment tooling. See [the change log](CHANGELOG.md) and Git history for details.
 
-- Addic7ed
-- AnimeKalesi
-- Animetosho (requires AniDb HTTP API client described [here](https://wiki.anidb.net/HTTP_API_Definition))
-- AnimeTosho.net
-- AnimeSub.info
-- Assrt
-- AvistaZ, CinemaZ (Get session cookies using method described [here](https://github.com/morpheus65535/bazarr/pull/2375#issuecomment-2057010996))
-- Bayflix
-- BetaSeries
-- BSplayer
-- Embedded Subtitles
-- Subvault.tv (formerly Gestdown.info)
-- GreekSubs
-- GreekSubtitles
-- HDBits.org
-- Hosszupuska
-- Jimaku.cc
-- Karagarga.in
-- Ktuvit (Get `hashed_password` using method described [here](https://github.com/XBMCil/service.subtitles.ktuvit))
-- LegendasDivx
-- Legendas.net
-- Napiprojekt
-- Napisy24
-- Nekur
-- OpenSubtitles.com
-- Pipocas.tv
-- Prijevodi-Online
-- RegieLive
-- Sous-Titres.eu
-- SubClub.eu
-- SubDL
-- subf2m.co
-- SubHD
-- Subs.sab.bz
-- Subsarr (self-hosted, requires [slimcdk/subsarr](https://github.com/slimcdk/subsarr))
-- Subsource.net
-- Subscenter
-- SubsDump (self-hosted, requires [D3lphi3r/SubsDump](https://github.com/D3lphi3r/SubsDump))
-- SubsRo
-- Subsunacs.net
-- SubSynchro
-- Subtis
-- SubtitleCat
-- Subtitrari-noi.ro
-- subtitri.id.lv
-- Subtitulamos.tv
-- SubX
-- Supersubtitles
-- Titlovi
-- Titrari.ro
-- Titulky.com
-- TsukiHime
-- Turkcealtyazi.org
-- TVSubtitles
-- Vladoon Mooo
-- Whisper (requires [ahmetoner/whisper-asr-webservice](https://github.com/ahmetoner/whisper-asr-webservice))
-- Wizdom
-- XSubs
-- Yavka.net
-- YIFY Subtitles
-- Zimuku
-
-## Screenshot
-
-![Bazarr](screenshot/bazarr-screenshot.png?raw=true "Bazarr")
-
-## Acknowledgements
-
-Thanks to the folks at OpenSubtitles for their logo, which inspired ours.
-
-## License
-
-- [GNU GPL v3](http://www.gnu.org/licenses/gpl.html)
-- Copyright 2010-2026
+Distributed under the [GNU General Public License, version 3](LICENSE), without warranty. Bundled third-party packages retain their respective notices and licenses.

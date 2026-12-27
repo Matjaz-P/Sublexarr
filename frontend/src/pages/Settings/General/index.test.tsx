@@ -168,8 +168,8 @@ describe("SettingsGeneralView", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Proxy" })).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: "Analytics" }),
-    ).toBeInTheDocument();
+      screen.queryByRole("heading", { name: "Analytics" }),
+    ).not.toBeInTheDocument();
   });
 
   it("should expand authentication fields when selecting a security type", async () => {

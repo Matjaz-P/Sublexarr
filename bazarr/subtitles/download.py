@@ -228,7 +228,8 @@ def generate_subtitles(path, languages, audio_language, sceneName, title, media_
                                                                            use_original_format=original_format in (1, "1", "True", True),
                                                                            fallback_allowed=fallback_allowed)
 
-                        if (not (downloaded_subtitles and any(downloaded_subtitles.values())) and
+                        # A missing provider upgrade must never replace a subtitle with a translation.
+                        if (not is_upgrade and not (downloaded_subtitles and any(downloaded_subtitles.values())) and
                                 settings.translator.translate_fallback_enabled and
                                 lang_alpha2 != settings.translator.translate_fallback_source_language):
                             source_lang = settings.translator.translate_fallback_source_language
@@ -334,10 +335,12 @@ def generate_subtitles(path, languages, audio_language, sceneName, title, media_
                             # Remove the replaced subtitle only once its replacement is on disk, and never when
                             # the upgrade wrote to the same path.
                             if is_upgrade and previous_subtitles_to_delete and saved_subtitles:
-                                _remove_superseded_subtitle(previous_subtitles_to_delete, saved_subtitles,
-                                                            subtitle_formats)
+                                replacements = [s for s in saved_subtitles if s.language.basename == language.basename]
+                                if replacements:
+                                    _remove_superseded_subtitle(previous_subtitles_to_delete, replacements,
+                                                                subtitle_formats)
                             for subtitle in saved_subtitles:
-                                if (settings.translator.translate_fallback_enabled and
+                                if (not is_upgrade and settings.translator.translate_fallback_enabled and
                                         lang_alpha2 != settings.translator.translate_fallback_source_language and
                                         alpha2_from_alpha3(subtitle.language.alpha3) ==
                                         settings.translator.translate_fallback_source_language):

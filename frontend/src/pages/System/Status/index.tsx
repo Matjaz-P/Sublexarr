@@ -17,12 +17,8 @@ import {
 } from "@mantine/core";
 import { useDocumentTitle } from "@mantine/hooks";
 import { IconDefinition } from "@fortawesome/fontawesome-common-types";
-import {
-  faDiscord,
-  faGithub,
-  faWikipediaW,
-} from "@fortawesome/free-brands-svg-icons";
-import { faCode, faPaperPlane } from "@fortawesome/free-solid-svg-icons";
+import { faGithub } from "@fortawesome/free-brands-svg-icons";
+import { faCode } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useSystemHealth, useSystemStatus } from "@/apis/hooks";
 import { useInstanceName } from "@/apis/hooks/site";
@@ -138,7 +134,7 @@ const SystemStatusView: FunctionComponent = () => {
           </QueryOverlay>
         </InfoContainer>
         <InfoContainer title="About">
-          <Row title="Bazarr Version">{status?.bazarr_version}</Row>
+          <Row title="Sublexarr Version">{status?.bazarr_version}</Row>
           {status?.package_version !== "" && (
             <Row title="Package Version">{status?.package_version}</Row>
           )}
@@ -148,27 +144,22 @@ const SystemStatusView: FunctionComponent = () => {
           <Row title="Python Version">{status?.python_version}</Row>
           <Row title="Database Engine">{status?.database_engine}</Row>
           <Row title="Database Version">{status?.database_migration}</Row>
-          <Row title="Bazarr Directory">{status?.bazarr_directory}</Row>
-          <Row title="Bazarr Config Directory">
+          <Row title="Sublexarr Directory">{status?.bazarr_directory}</Row>
+          <Row title="Sublexarr Config Directory">
             {status?.bazarr_config_directory}
           </Row>
           <Row title="Uptime">{uptime}</Row>
           <Row title="Time Zone">{status?.timezone}</Row>
         </InfoContainer>
         <InfoContainer title="More Info">
-          <Row title="Home Page">
-            <Label icon={faPaperPlane} link="https://www.bazarr.media/">
-              Bazarr Website
-            </Label>
-          </Row>
           <Row title="Source">
             <Label icon={faGithub} link={GithubRepoRoot}>
-              Bazarr on Github
+              Sublexarr on GitHub
             </Label>
           </Row>
-          <Row title="Wiki">
-            <Label icon={faWikipediaW} link="https://wiki.bazarr.media">
-              Bazarr Wiki
+          <Row title="Setup">
+            <Label icon={faCode} link={GithubRepoRoot + "/blob/main/DOCKER.md"}>
+              Docker Compose guide
             </Label>
           </Row>
           <Row title="API documentation">
@@ -176,9 +167,12 @@ const SystemStatusView: FunctionComponent = () => {
               Swagger UI
             </Label>
           </Row>
-          <Row title="Discord">
-            <Label icon={faDiscord} link="https://discord.gg/MH2e2eb">
-              Bazarr on Discord
+          <Row title="Upstream">
+            <Label
+              icon={faGithub}
+              link="https://github.com/morpheus65535/bazarr"
+            >
+              Based on Bazarr
             </Label>
           </Row>
         </InfoContainer>

@@ -97,7 +97,7 @@ def test_core_jobs_are_registered(build_scheduler):
     assert {
         "cache_cleanup", "check_health", "update_series", "update_movies", "backup",
         "series_full_scan_subtitles", "movies_full_scan_subtitles", "update_release",
-        "update_announcements", "wanted_search_missing_subtitles_series",
+        "wanted_search_missing_subtitles_series",
         "wanted_search_missing_subtitles_movies", "upgrade_subtitles",
     } <= ids
     assert "update_bazarr" not in ids  # --no_update skips the self-updater
@@ -138,16 +138,14 @@ def test_full_scan_uses_cron_for_scheduled_frequencies(sched_settings, build_sch
     assert str(job.trigger.fields[5]) == "4"  # hour
 
 
-def test_auto_update_schedules_self_updater(sched_settings, build_scheduler, monkeypatch):
-    # The updater is only imported when --no_update is off at import time, so stub it here
-    monkeypatch.setattr(scheduler_module, "check_if_new_update", lambda: None, raising=False)
-    monkeypatch.setattr(scheduler_module, "args", SimpleNamespace(no_update=False, no_tasks=False))
+def test_old_auto_update_setting_cannot_install_an_upstream_build(sched_settings, build_scheduler):
     sched_settings.general["auto_update"] = True
-
-    job = _job(build_scheduler(), "update_bazarr")
-
+    sched = build_scheduler()
+    assert "update_bazarr" not in _job_ids(sched)
+    assert "update_announcements" not in _job_ids(sched)
+    job = _job(sched, "update_release")
     assert isinstance(job.trigger, IntervalTrigger)
-    assert job.trigger.interval == timedelta(hours=6)
+    assert job.trigger.interval == timedelta(hours=24)
 
 
 # Scheduling behavior
@@ -226,11 +224,6 @@ def test_task_list_describes_interval_jobs(sched_settings, build_scheduler):
     assert tasks["update_series"]["job_running"] is False
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="get_time_from_interval compares with `>` and skips a unit that matches exactly, so a one-hour "
-           "interval is shown as '60 minutes' instead of '1 hour'. Found while writing these tests.",
-)
 def test_task_list_shows_single_unit_intervals_naturally(sched_settings, build_scheduler):
     sched_settings.general["upgrade_frequency"] = 1
 

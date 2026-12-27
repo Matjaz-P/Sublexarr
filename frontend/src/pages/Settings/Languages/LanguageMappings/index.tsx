@@ -346,7 +346,7 @@ const LanguageMappings: FunctionComponent = () => {
                       </Text>
                       <Text size="sm">
                         When <strong>{entry.targetLanguage.name}</strong> is
-                        requested, Bazarr can accept{" "}
+                        requested, Sublexarr can accept{" "}
                         <strong>{entry.sourceLanguage.name}</strong> while
                         preserving the subtitle type.
                       </Text>
@@ -512,7 +512,7 @@ const LanguageMappings: FunctionComponent = () => {
 
                     <Text size="sm">
                       When <strong>{entry.targetLanguage.name}</strong> is
-                      requested, Bazarr can accept{" "}
+                      requested, Sublexarr can accept{" "}
                       <strong>{entry.sourceLanguage.name}</strong> and treat it
                       as the target.
                     </Text>
@@ -579,8 +579,8 @@ const LanguageMappings: FunctionComponent = () => {
               <List.Item>
                 <Text fw={600}>Does this translate subtitles?</Text>
                 <Text c="dimmed">
-                  No. It only changes how Bazarr searches for and classifies the
-                  language.
+                  No. It only changes how Sublexarr searches for and classifies
+                  the language.
                 </Text>
               </List.Item>
               <List.Item>

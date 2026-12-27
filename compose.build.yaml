@@ -1,0 +1,5 @@
+services:
+  sublexarr:
+    build:
+      context: .
+      dockerfile: Dockerfile

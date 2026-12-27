@@ -41,11 +41,11 @@ const WebhookSelector: FunctionComponent<WebhookSelectorProps> = (props) => {
   const createMutation = usePlexWebhookCreateMutation();
   const deleteMutation = usePlexWebhookDeleteMutation();
 
-  // Find the Bazarr webhook for THIS instance (check instance= parameter)
+  // Find the Sublexarr webhook for THIS instance (check instance= parameter)
   const bazarrWebhook = webhooks?.webhooks?.find((w) => {
     if (!w.url.includes("/api/webhooks/plex")) return false;
     // Check if the webhook belongs to this instance
-    const encodedInstanceName = encodeURIComponent(instanceName || "Bazarr");
+    const encodedInstanceName = encodeURIComponent(instanceName || "Sublexarr");
     return w.url.includes(`instance=${encodedInstanceName}`);
   });
 
@@ -53,7 +53,7 @@ const WebhookSelector: FunctionComponent<WebhookSelectorProps> = (props) => {
   const plexPassSubscription = webhooks?.plexPassSubscription;
   const hasWebhooksFeature = plexPassSubscription?.hasWebhooksFeature ?? true;
 
-  // Create select data with Bazarr webhook first if it exists
+  // Create select data with Sublexarr webhook first if it exists
   const selectData =
     webhooks?.webhooks
       ?.map((webhook) => ({

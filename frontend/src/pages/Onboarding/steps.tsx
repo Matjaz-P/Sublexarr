@@ -30,12 +30,12 @@ const saveTarget = '[data-onboarding="settings-save"]';
 export const onboardingSteps: TourStep[] = [
   {
     id: "welcome",
-    title: "Welcome to Bazarr",
+    title: "Welcome to Sublexarr",
     icon: faWandMagicSparkles,
     description: (
       <>
         <Text size="sm">
-          Bazarr downloads the subtitles you want for the series and movies
+          Sublexarr downloads the subtitles you want for the series and movies
           managed by Sonarr and Radarr. This short tour covers the settings to
           get running first.
         </Text>
@@ -59,7 +59,7 @@ export const onboardingSteps: TourStep[] = [
     description: (
       <Text size="sm">
         Turn Sonarr on and save. The host details appear once it is enabled, and
-        Bazarr will manage subtitles for the series Sonarr manages.
+        Sublexarr will manage subtitles for the series Sonarr manages.
       </Text>
     ),
   },
@@ -81,12 +81,12 @@ export const onboardingSteps: TourStep[] = [
           to confirm, then save.
         </Text>
         <Text size="sm" mt="xs" c="dimmed">
-          Running Bazarr in Docker? Don't use <Code>localhost</Code> to reach
+          Running Sublexarr in Docker? Don't use <Code>localhost</Code> to reach
           Sonarr on the same host - use the container name or host IP.
         </Text>
         <Text size="sm" mt="xs" c="dimmed">
-          The live feed from Sonarr is receive-only; Bazarr never changes your
-          library through it.
+          The live feed from Sonarr is receive-only; Sublexarr never changes
+          your library through it.
         </Text>
       </>
     ),
@@ -106,9 +106,9 @@ export const onboardingSteps: TourStep[] = [
     description: (
       <>
         <Text size="sm">
-          Only needed if Sonarr and Bazarr see the same files under different
+          Only needed if Sonarr and Sublexarr see the same files under different
           paths (for example when they run in separate containers). Map the path
-          Sonarr uses to the path Bazarr uses.
+          Sonarr uses to the path Sublexarr uses.
         </Text>
         <Text size="sm" mt="xs" c="dimmed">
           If both sides use identical paths, leave this empty - a mapping with
@@ -134,7 +134,7 @@ export const onboardingSteps: TourStep[] = [
     autoAdvanceMs: 30000,
     blockedMessage: (
       <Text size="sm">
-        Bazarr needs at least one of Sonarr or Radarr. Enable one and save to
+        Sublexarr needs at least one of Sonarr or Radarr. Enable one and save to
         continue.
       </Text>
     ),
@@ -167,8 +167,8 @@ export const onboardingSteps: TourStep[] = [
           later.
         </Text>
         <Text size="sm" mt="xs" c="dimmed">
-          The live feed from Radarr is receive-only; Bazarr never changes your
-          library through it.
+          The live feed from Radarr is receive-only; Sublexarr never changes
+          your library through it.
         </Text>
       </>
     ),
@@ -187,7 +187,7 @@ export const onboardingSteps: TourStep[] = [
     autoAdvanceMs: 30000,
     description: (
       <Text size="sm">
-        Same as Sonarr: add a mapping only when Radarr and Bazarr access the
+        Same as Sonarr: add a mapping only when Radarr and Sublexarr access the
         same files through different paths. Otherwise leave it empty and save.
       </Text>
     ),
@@ -234,7 +234,7 @@ export const onboardingSteps: TourStep[] = [
     description: (
       <>
         <Text size="sm">
-          A language profile decides which languages Bazarr looks for, in
+          A language profile decides which languages Sublexarr looks for, in
           priority order, and whether it wants forced or hearing-impaired
           tracks. Add one here, then Save.
         </Text>
@@ -446,8 +446,8 @@ export const onboardingSteps: TourStep[] = [
     description: (
       <>
         <Text size="sm">
-          Bazarr keeps scanning in the background - new episodes and movies get
-          subtitles automatically based on your profile.
+          Sublexarr keeps scanning in the background - new episodes and movies
+          get subtitles automatically based on your profile.
         </Text>
         <Text size="sm" mt="xs">
           Need a deeper walkthrough? See the{" "}

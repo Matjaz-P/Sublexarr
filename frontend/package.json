@@ -1,15 +1,15 @@
 {
-  "name": "bazarr",
-  "version": "1.0.0",
-  "description": "Bazarr is a companion application to Sonarr and Radarr. It manages and downloads subtitles based on your requirements. You define your preferences by TV show or movie and Bazarr takes care of everything for you.",
+  "name": "sublexarr",
+  "version": "0.1.0-dev.1",
+  "description": "Manage, translate and convert subtitles for Sonarr and Radarr.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/morpheus65535/bazarr.git"
+    "url": "git+https://github.com/Matjaz-P/Sublexarr.git"
   },
-  "author": "morpheus65535",
-  "license": "GPL-3",
+  "author": "Matjaz-P and Bazarr contributors",
+  "license": "GPL-3.0-only",
   "bugs": {
-    "url": "https://github.com/morpheus65535/bazarr/issues"
+    "url": "https://github.com/Matjaz-P/Sublexarr/issues"
   },
   "private": true,
   "type": "module",

@@ -3,13 +3,13 @@ import {
   Anchor,
   AppShell,
   Avatar,
-  Badge,
   Box,
   Burger,
   Divider,
   Flex,
   Group,
   Menu,
+  Text,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import {
@@ -68,16 +68,17 @@ const AppHeader: FunctionComponent = () => {
             size="sm"
             hiddenFrom="sm"
           ></Burger>
-          <Anchor onClick={goHome}>
+          <Anchor onClick={goHome} aria-label="Sublexarr home">
             <Avatar
-              alt="brand"
-              size={32}
-              src={`${Environment.baseUrl}/images/logo64.png`}
+              alt=""
+              radius={8}
+              size={34}
+              src={`${Environment.baseUrl}/images/sublexarr.svg`}
             ></Avatar>
           </Anchor>
-          <Badge size="lg" radius="sm" variant="brand" visibleFrom="sm">
-            Bazarr
-          </Badge>
+          <Text fw={700} size="lg" lts="-0.5px" visibleFrom="sm">
+            Sublexarr
+          </Text>
         </Flex>
         <Flex
           align="center"

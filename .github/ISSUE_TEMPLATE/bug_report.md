@@ -1,30 +1,16 @@
 ---
-name: "\U0001F41B Bug report"
-about: Create a report to help us improve
-
+name: Bug report
+about: Report a reproducible Sublexarr problem
 ---
 
-**Describe the bug**
-A clear and concise description of what the bug is.
+## What happened?
 
-**To Reproduce**
-Steps to reproduce the behavior:
-1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
+Describe what you expected and what you observed.
 
-**Expected behavior**
-A clear and concise description of what you expected to happen.
+## How to reproduce
 
-**Screenshots**
-If applicable, add screenshots to help explain your problem.
+Include the minimum steps and, where useful, a short synthetic subtitle sample.
 
-**Software (please complete the following information):**
- - Bazarr: [e.g. v 0.6.1]
- - Radarr version [e.g. v 0.2.0.0001]
- - Sonarr version [e.g. v 2.0.0.0001]
- - OS: [e.g. Windows 10]
+## Environment
 
-**Additional context**
-Add any other context about the problem here.
+Include your Sublexarr revision, installation method, OS, subtitle format, language pair and provider. Remove API keys, passwords, cookies and identifying paths from logs and screenshots.

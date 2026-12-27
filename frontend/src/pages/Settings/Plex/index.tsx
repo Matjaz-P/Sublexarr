@@ -109,7 +109,7 @@ const SettingsPlexView = () => {
           <Section header="Automation">
             <WebhookSelector
               label="Webhooks"
-              description="Create a Bazarr webhook in Plex to automatically search for subtitles when content starts playing. Manage and remove existing webhooks for convenience."
+              description="Create a Sublexarr webhook in Plex to automatically search for subtitles when content starts playing. Manage and remove existing webhooks for convenience."
             />
             {hasServer && (
               <AutopulseSelector

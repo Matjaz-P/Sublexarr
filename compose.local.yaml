@@ -1,0 +1,19 @@
+name: sublexarr-test
+services:
+  sublexarr:
+    restart: "no"
+    volumes:
+      - type: bind
+        source: ./subtitle-samples
+        target: /shared/media
+        read_only: true
+        bind:
+          create_host_path: false
+networks:
+  media:
+    external: false
+    name: sublexarr-test-media
+volumes:
+  config:
+    name: ${SUBLEXARR_TEST_VOLUME:-sublexarr-test_config}
+    external: ${SUBLEXARR_TEST_VOLUME_EXTERNAL:-false}

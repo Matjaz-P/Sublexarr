@@ -80,7 +80,7 @@ const ServerSection = () => {
           ],
         });
         setIsSaved(true);
-        // Save to Bazarr settings
+        // Save to Sublexarr settings
         setValue(server.bestConnection.uri, "plex_server");
         setValue(server.name, "plex_server_name");
       } catch {
@@ -137,7 +137,7 @@ const ServerSection = () => {
         onSuccess: () => {
           setSelectedServer(server);
           setIsSaved(true);
-          // Save to Bazarr settings
+          // Save to Sublexarr settings
           setValue(bestConnection.uri, "plex_server");
           setValue(server.name, "plex_server_name");
         },

@@ -10,7 +10,11 @@ bazarr.pid
 !/.env.example
 /subtitle-samples/
 /deploy-output/
+/sublexarr*.tar
+/sublexarr*.tar.gz
 /.docker-test/
+/frontend/.env.local
+/frontend/.env.*.local
 
 # IDE
 .idea

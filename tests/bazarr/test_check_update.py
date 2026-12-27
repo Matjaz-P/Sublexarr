@@ -64,6 +64,16 @@ def _serve_releases(releases):
 
 # check_releases
 
+def test_sublexarr_shows_source_only_releases_without_self_updating(env):
+    env.monkeypatch.setattr(cu.args, "no_update", True)
+    with _serve_releases([{**_release("Sublexarr"), "tag_name": "v0.1.0", "assets": []}]) as get:
+        cu.check_releases(startup=True)
+    assert get.call_args.args[0].startswith("https://api.github.com/repos/Matjaz-P/Sublexarr/releases?")
+    saved = json.loads((env.root / "config" / "releases.txt").read_text())
+    assert saved[0]["name"] == "v0.1.0"
+    env.download.assert_not_called()
+
+
 def test_check_releases_keeps_only_releases_with_zip_asset(env):
     releases = [_release("v1.2.0"), {**_release("v1.1.0"), "assets": []}]
 

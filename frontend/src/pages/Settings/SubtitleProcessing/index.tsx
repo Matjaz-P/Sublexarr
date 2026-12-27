@@ -198,14 +198,14 @@ const SettingsSubtitleProcessingView: FunctionComponent = () => {
         ></Check>
         <CollapseBox settingKey={"settings-general-use_whisper_fallback"}>
           <Message>
-            When enabled, Bazarr will ignore the Radarr/Sonarr minimum score and
-            fall back to a Whisper generated subtitle when no provider reaches
-            that minimum score. To avoid overloading Whisper, this fallback is
-            used only during automated tasks like Search for Missing Movie
-            Subtitles and Search for Missing Series Subtitles, or by invoking
-            Search from the Wanted menu. You are responsible for ensuring that
-            only one Whisper transcription or translation runs at a time, unless
-            your hardware can handle more.
+            When enabled, Sublexarr will ignore the Radarr/Sonarr minimum score
+            and fall back to a Whisper generated subtitle when no provider
+            reaches that minimum score. To avoid overloading Whisper, this
+            fallback is used only during automated tasks like Search for Missing
+            Movie Subtitles and Search for Missing Series Subtitles, or by
+            invoking Search from the Wanted menu. You are responsible for
+            ensuring that only one Whisper transcription or translation runs at
+            a time, unless your hardware can handle more.
           </Message>
         </CollapseBox>
         <CollapseBox settingKey={"settings-general-use_whisper_fallback"}>
@@ -217,7 +217,7 @@ const SettingsSubtitleProcessingView: FunctionComponent = () => {
             settingKey={"settings-general-use_whisper_fallback_series"}
           >
             <Message>
-              When enabled, Bazarr will also use Whisper fallback for single
+              When enabled, Sublexarr will also use Whisper fallback for single
               series subtitle searches. All of the warnings about overloading
               Whisper from the previous setting also apply to this one.
             </Message>
@@ -230,7 +230,7 @@ const SettingsSubtitleProcessingView: FunctionComponent = () => {
             settingKey={"settings-general-use_whisper_fallback_on_import"}
           >
             <Message>
-              When enabled, Bazarr will also use Whisper fallback for the
+              When enabled, Sublexarr will also use Whisper fallback for the
               subtitle search triggered by the Sonarr or Radarr webhook when a
               file is imported. Searches queued by the SignalR sync are not
               affected. Other providers often have nothing yet right after a
@@ -374,7 +374,7 @@ const SettingsSubtitleProcessingView: FunctionComponent = () => {
           ></Text>
           <Message>
             URL of the LAPSE container, for Docker. The container needs your
-            media mounted at the same paths as in Bazarr. When set, the
+            media mounted at the same paths as in Sublexarr. When set, the
             executable below isn't used.
           </Message>
           <Text

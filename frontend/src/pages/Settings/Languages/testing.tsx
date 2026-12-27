@@ -13,7 +13,7 @@ export const mockedUseLanguageProfiles = useLanguageProfiles as Mock;
 export const baseSettings = {
   general: {
     theme: "auto",
-    instance_name: "Bazarr",
+    instance_name: "Sublexarr",
     single_language: false,
     parse_embedded_audio_track: false,
     default_und_audio_lang: "",
@@ -59,7 +59,7 @@ export const profileItem = (
   ...overrides,
 });
 
-// A basic profile as stored by older Bazarr versions: flat items and an explicit type.
+// A basic profile as stored by older Sublexarr versions: flat items and an explicit type.
 export const basicProfile: Language.Profile = {
   profileId: 1,
   name: "My Profile",

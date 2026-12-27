@@ -92,7 +92,7 @@ validators = [
     Validator('general.port', must_exist=True, default=6767, is_type_of=int, gte=1, lte=65535),
     Validator('general.hostname', must_exist=True, default=platform.node(), is_type_of=str),
     Validator('general.base_url', must_exist=True, default='', is_type_of=str),
-    Validator('general.instance_name', must_exist=True, default='Bazarr', is_type_of=str,
+    Validator('general.instance_name', must_exist=True, default='Sublexarr', is_type_of=str,
               apply_default_on_none=True),
     Validator('general.path_mappings', must_exist=True, default=[], is_type_of=list),
     Validator('general.debug', must_exist=True, default=False, is_type_of=bool),
@@ -424,7 +424,7 @@ validators = [
     Validator('betaseries.token', must_exist=True, default='', is_type_of=str, cast=str),
 
     # analytics section
-    Validator('analytics.enabled', must_exist=True, default=True, is_type_of=bool),
+    Validator('analytics.enabled', must_exist=True, default=False, is_type_of=bool),
     
     # jimaku section
     Validator('jimaku.api_key', must_exist=True, default='', is_type_of=str),

@@ -6,8 +6,8 @@ from threading import Thread
 
 bazarr_version = 'unknown'
 
-# Try to read version from VERSION file (authoritative for releases)
-version_file = os.path.join(os.path.dirname(__file__), '..', 'VERSION')
+# Keep the public version independent of the upstream compatibility identifiers.
+version_file = os.path.join(os.path.dirname(__file__), '..', 'SUBLEXARR_VERSION')
 if os.path.isfile(version_file):
     with open(version_file, 'r') as f:
         bazarr_version = f.readline()
@@ -22,23 +22,9 @@ os.environ["BAZARR_VERSION"] = bazarr_version.lstrip('v')
 import app.libs  # noqa W0611
 
 from app.get_args import args  # noqa E402
-from app.check_update import apply_update, check_releases, check_if_new_update  # noqa E402
 from app.config import settings, configure_proxy_func, configure_sz_ssl_verify_func, base_url  # noqa E402
 from init import *  # noqa E402
 import logging  # noqa E402
-
-# Install downloaded update
-if bazarr_version != '':
-    apply_update()
-
-# Check for new update and install latest
-if args.no_update or not settings.general.auto_update:
-    # user have explicitly requested that we do not update or is using some kind of package/docker that prevent it
-    check_releases(startup=True)
-else:
-    # we want to update to the latest version before loading too much stuff. This should prevent deadlock when
-    # there's missing embedded packages after a commit
-    check_if_new_update()
 
 from app.database import (System, database, update, migrate_db, create_db_revision, upgrade_languages_profile_values,
                           fix_languages_profiles_with_duplicate_ids, fix_code3_languages_in_languages_profiles)  # noqa E402
@@ -47,7 +33,6 @@ from languages.get_languages import load_language_in_db  # noqa E402
 from app.jobs_queue import jobs_queue  # noqa E402
 from app.signalr_client import sonarr_signalr_client, radarr_signalr_client  # noqa E402
 from app.server import webserver, app  # noqa E402
-from app.announcements import get_announcements_to_file  # noqa E402
 from utilities.central import stop_bazarr  # noqa E402
 from literals import EXIT_NORMAL  # noqa E402
 
@@ -62,8 +47,6 @@ else:
 configure_sz_ssl_verify_func()
 
 configure_proxy_func()
-
-get_announcements_to_file(startup=True)
 
 # Reset the updated once Bazarr have been restarted after an update
 database.execute(

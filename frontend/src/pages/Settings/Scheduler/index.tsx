@@ -77,7 +77,7 @@ const SettingsSchedulerView: FunctionComponent = () => {
           settingKey="settings-sonarr-use_ffprobe_cache"
         ></Check>
         <Message>
-          If disabled, Bazarr will use the embedded subtitles parser to index
+          If disabled, Sublexarr will use the embedded subtitles parser to index
           episodes file properties on each run. This will result in higher disk
           I/O.
         </Message>
@@ -114,8 +114,9 @@ const SettingsSchedulerView: FunctionComponent = () => {
           settingKey="settings-radarr-use_ffprobe_cache"
         ></Check>
         <Message>
-          If disabled, Bazarr will use embedded subtitles parser to index movies
-          file properties on each run. This will result in higher disk I/O.
+          If disabled, Sublexarr will use embedded subtitles parser to index
+          movies file properties on each run. This will result in higher disk
+          I/O.
         </Message>
       </Section>
       <Section header="Search and Upgrade Subtitles">

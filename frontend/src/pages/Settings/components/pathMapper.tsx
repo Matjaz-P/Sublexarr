@@ -54,24 +54,24 @@ const PathMappingHelp: FunctionComponent<TableProps> = ({ type }) => {
     <Stack gap="xs" data-testid="path-mapping-help">
       <Message>
         Path mappings translate the file paths reported by {support} into paths
-        that Bazarr can access on this machine. Each row is a simple
+        that Sublexarr can access on this machine. Each row is a simple
         substitution: when a path received from {support} contains the value in
-        the {support} column, that part is replaced by the value in the Bazarr
-        column.
+        the {support} column, that part is replaced by the value in the
+        Sublexarr column.
       </Message>
       <Text size="sm" fw={600}>
         Use path mappings when
       </Text>
       <List size="sm" c="dimmed" withPadding>
         <List.Item>
-          Bazarr and {support} run on different hosts, or in containers with
+          Sublexarr and {support} run on different hosts, or in containers with
           different volume mounts, so the same library is visible at different
           paths.
         </List.Item>
         <List.Item>
-          A path reported by {support} points somewhere Bazarr cannot open — for
-          example {support} runs on Windows and reports{" "}
-          <Code>{windowsPath}</Code>, while Bazarr runs on Linux and the same
+          A path reported by {support} points somewhere Sublexarr cannot open —
+          for example {support} runs on Windows and reports{" "}
+          <Code>{windowsPath}</Code>, while Sublexarr runs on Linux and the same
           files live under <Code>{bazarrPath}</Code>.
         </List.Item>
       </List>
@@ -79,10 +79,10 @@ const PathMappingHelp: FunctionComponent<TableProps> = ({ type }) => {
         Don&rsquo;t use path mappings when
       </Text>
       <Message>
-        Bazarr and {support} already share the same filesystem and identical
-        paths. If Bazarr can open your {noun} using the paths reported by{" "}
+        Sublexarr and {support} already share the same filesystem and identical
+        paths. If Sublexarr can open your {noun} using the paths reported by{" "}
         {support}, leave this list empty — unnecessary mappings can prevent
-        Bazarr from finding your files.
+        Sublexarr from finding your files.
       </Message>
     </Stack>
   );
@@ -147,7 +147,7 @@ export const PathMappingTable: FunctionComponent<TableProps> = ({ type }) => {
         ),
       },
       {
-        header: "Bazarr",
+        header: "Sublexarr",
         accessorKey: "to",
         cell: ({ row: { original, index } }) => {
           return (

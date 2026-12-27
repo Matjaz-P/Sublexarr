@@ -1,0 +1,38 @@
+name: sublexarr
+services:
+  sublexarr:
+    image: ${SUBLEXARR_IMAGE:-sublexarr:local}
+    pull_policy: never
+    restart: unless-stopped
+    stop_grace_period: 35s
+    user: "911:911"
+    group_add: ["1000"]
+    environment:
+      TZ: ${TZ:-Etc/UTC}
+    ports:
+      - "${SUBLEXARR_BIND:-127.0.0.1}:${SUBLEXARR_PORT:-6768}:6767"
+    volumes:
+      - config:/config
+      - type: bind
+        source: ${MEDIA_DIR:-/shared/media}
+        target: /shared/media
+        read_only: ${MEDIA_READ_ONLY:-true}
+        bind:
+          create_host_path: false
+    networks: [media]
+    cpus: "${SUBLEXARR_CPUS:-1.0}"
+    mem_limit: ${SUBLEXARR_MEMORY:-768m}
+    pids_limit: 160
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+networks:
+  media:
+    external: true
+    name: ${MEDIA_NETWORK:-media}
+volumes:
+  config:

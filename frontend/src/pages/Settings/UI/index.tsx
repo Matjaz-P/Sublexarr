@@ -61,12 +61,12 @@ const SettingsUIView: FunctionComponent = () => {
           defaultValue={"auto"}
         ></Selector>
         <Message>
-          Controls whether the “LIVE” badge appears while Bazarr is connected to
-          Sonarr or Radarr. Turn this off if you prefer a cleaner interface. The
-          “DOWN” badge (connection lost) and the “OFF” badge (real-time updates
-          disabled) are always shown so the two states stay distinguishable.
-          This option affects badge visibility only, not the actual connection
-          status.
+          Controls whether the “LIVE” badge appears while Sublexarr is connected
+          to Sonarr or Radarr. Turn this off if you prefer a cleaner interface.
+          The “DOWN” badge (connection lost) and the “OFF” badge (real-time
+          updates disabled) are always shown so the two states stay
+          distinguishable. This option affects badge visibility only, not the
+          actual connection status.
         </Message>
       </Section>
     </Layout>
