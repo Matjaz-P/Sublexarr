@@ -1,5 +1,5 @@
 sympy
-vcrpy>=1.6.1
+vcrpy>=10.0.0
 pytest<9
 pytest-pep8
 pytest-flakes
