@@ -13,6 +13,11 @@
 !libs/**
 !migrations/
 !migrations/**
+!desktop/
+!desktop/__init__.py
+!desktop/library.py
+!desktop/embedded.py
+!desktop/organizer.py
 !docker/
 !docker/entrypoint.py
 !frontend/

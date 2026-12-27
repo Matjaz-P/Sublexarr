@@ -4,6 +4,8 @@
 
 **Desktop update.** This report describes the original organizer preview. The [current standalone build](../desktop/README.md) also supports scanning for missing Slovenian subtitles, Gemini translation and local OCR.
 
+**Settings update.** This review records the earlier design. See the [current settings guide](SETTINGS.md) for the six categories, Show Advanced, section navigation and the AI Integration page.
+
 ## Recommendation
 
 Keep the existing navigation, tables, theme, job queue and direct URLs. Change the starting point and put decisions in the order people make them. A new user should be able to connect a library, choose a language, and try one subtitle before thinking about automatic downloads.

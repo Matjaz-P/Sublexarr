@@ -23,8 +23,12 @@ COPY libs/ ./libs/
 COPY custom_libs/ ./custom_libs/
 COPY migrations/ ./migrations/
 COPY bazarr/ ./bazarr/
+COPY desktop/__init__.py desktop/library.py desktop/embedded.py desktop/organizer.py ./desktop/
 COPY bazarr.py LICENSE SUBLEXARR_VERSION docker/entrypoint.py ./
 COPY --from=ui /ui/build/ ./frontend/build/
+# Checkouts created under umask 077 keep files private to the build user.
+# Let the unprivileged runtime read the application while keeping it root-owned.
+RUN chmod -R u=rwX,go=rX /app
 LABEL org.opencontainers.image.title="Sublexarr" \
       org.opencontainers.image.source="https://github.com/Matjaz-P/Sublexarr" \
       org.opencontainers.image.licenses="GPL-3.0-only"

@@ -1,0 +1,5 @@
+# Use the regular media mount without a pre-existing shared Docker network.
+networks:
+  media:
+    external: false
+    name: sublexarr-folders

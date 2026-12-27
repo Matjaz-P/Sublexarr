@@ -27,3 +27,12 @@ for language in ("slv", "eng"):
     with tesserocr.PyTessBaseAPI(lang=language) as engine:
         assert engine.GetInitLanguagesAsString() == language
 print("Verified authentication, media isolation, translation defaults and both OCR models.")
+
+folder_api = "http://127.0.0.1:6767/api/files/collection"
+assert requests.get(folder_api + "/options", timeout=5).status_code == 401
+options = requests.get(folder_api + "/options", headers=headers, timeout=5)
+options.raise_for_status()
+assert options.json()["canProbe"]
+assert isinstance(options.json()["libraries"], list)
+assert requests.post(folder_api + "/actions", json={}, timeout=5).status_code == 401
+print("Verified standalone folder support, embedded track dependencies and authorization.")
