@@ -1,0 +1,6 @@
+pyinstaller>=6.16,<7
+pysubs2==1.8.1
+numpy>=1.26,<2.4
+Pillow>=10
+requests>=2.32,<3
+-r ../ocr-requirements.txt

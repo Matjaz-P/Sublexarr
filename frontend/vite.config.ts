@@ -32,7 +32,24 @@ export default defineConfig(({ mode, command }) => {
       }),
       VitePWA({
         workbox: {
-          globIgnores: ["index.html"],
+          // Flask injects session-specific values into the shell on each request.
+          navigateFallback: null,
+          // Cache only requested code. Never prefetch all routes during setup.
+          globIgnores: ["index.html", "assets/**/*.js", "assets/**/*.css"],
+          runtimeCaching: [
+            {
+              urlPattern: ({ url, sameOrigin, request }) =>
+                sameOrigin &&
+                ["script", "style"].includes(request.destination) &&
+                /\/assets\/[^?]*-[\w-]{8}\.(?:js|css)$/.test(url.pathname),
+              handler: "CacheFirst",
+              options: {
+                cacheName: "sublexarr-bundles",
+                expiration: { maxEntries: 120, maxAgeSeconds: 30 * 24 * 3600 },
+                cacheableResponse: { statuses: [200] },
+              },
+            },
+          ],
         },
         registerType: "autoUpdate",
         includeAssets: [

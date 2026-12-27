@@ -2,6 +2,9 @@
 
 ## Unreleased · 0.1.0-dev.1 · 2026-12-27
 
+- Added the Windows folder organizer with shared library scanning, manual matching, local OCR and resumable English-to-Slovenian Gemini translation. The desktop tool and web server share the Gemini and OCR code.
+- Added searchable settings, a guided library overview, language and track-type filters, and on-demand page loading. The synthetic search demo is enabled only in explicit preview builds.
+
 - Established Sublexarr as an independently versioned GPLv3 fork of Bazarr 1.6.3. Preserved upstream history and disabled self-installation of upstream updates, online announcements and analytics reporting.
 - Added dedicated OpenAI and Claude options, an English-to-Slovenian test, and resumable Gemini translation with validated cue IDs and staged output.
 - Added local SRT conversion and optional bitmap OCR with bounded concurrency, output reuse and cancellation.

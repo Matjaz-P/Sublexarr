@@ -1,6 +1,8 @@
 import { FunctionComponent } from "react";
 import { Outlet } from "react-router";
-import { SegmentedTab, SegmentedTabs } from "@/pages/Settings/components";
+import SegmentedTabs, {
+  SegmentedTab,
+} from "@/pages/Settings/components/SegmentedTabs";
 
 const tabs: readonly SegmentedTab[] = [
   { value: "general", label: "Selection" },
