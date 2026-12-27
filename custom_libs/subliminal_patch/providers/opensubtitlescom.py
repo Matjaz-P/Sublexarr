@@ -3,7 +3,6 @@ import logging
 import os
 import time
 import datetime
-import json
 
 from requests import Session, ConnectionError, Timeout, ReadTimeout
 from requests.exceptions import JSONDecodeError
@@ -32,6 +31,8 @@ SHOW_EXPIRATION_TIME = datetime.timedelta(weeks=1).total_seconds()
 TOKEN_EXPIRATION_TIME = datetime.timedelta(hours=12).total_seconds()
 
 retry_amount = 3
+API_HOST = 'api.opensubtitles.com'
+VIP_HOST = 'vip-api.opensubtitles.com'
 
 
 def fix_tv_naming(title):
@@ -154,7 +155,7 @@ class OpenSubtitlesComSubtitle(Subtitle):
 
 class OpenSubtitlesComProvider(ProviderRetryMixin, Provider):
     """OpenSubtitlesCom Provider"""
-    server_hostname = 'api.opensubtitles.com'
+    server_hostname = API_HOST
 
     languages = ({Language.fromietf("es-MX")} |
                  {Language.fromopensubtitles(lang) for lang in language_converters['szopensubtitles'].codes})
@@ -170,9 +171,6 @@ class OpenSubtitlesComProvider(ProviderRetryMixin, Provider):
 
         if not api_key:
             raise ConfigurationError('Api_key must be specified')
-
-        if not all((username, password)):
-            raise ConfigurationError('Username and password must be specified')
 
         self.session = Session()
         self.session.headers = {'User-Agent': os.environ.get("SZ_USER_AGENT", "Sub-Zero/2"),
@@ -190,17 +188,20 @@ class OpenSubtitlesComProvider(ProviderRetryMixin, Provider):
     def initialize(self):
         self._started = time.time()
 
-        if region.get("oscom_token", expiration_time=TOKEN_EXPIRATION_TIME) is NO_VALUE:
-            logger.debug("No cached token, we'll try to login again.")
+        token = region.get("oscom_token", expiration_time=TOKEN_EXPIRATION_TIME)
+        server = region.get("oscom_server", expiration_time=TOKEN_EXPIRATION_TIME)
+        if not isinstance(token, str) or not token or server not in (API_HOST, VIP_HOST):
             self.login()
         else:
-            self.token = region.get("oscom_token", expiration_time=TOKEN_EXPIRATION_TIME)
+            self._set_session(token, server)
 
-        if region.get("oscom_server", expiration_time=TOKEN_EXPIRATION_TIME) is NO_VALUE:
-            logger.debug("No cached server, we'll try to login again.")
-            self.login()
+    def _set_session(self, token, server):
+        self.token = token
+        self.server_hostname = server
+        if server == VIP_HOST:
+            self.session.headers['Authorization'] = 'Bearer ' + token
         else:
-            self.server_hostname = region.get("oscom_server", expiration_time=TOKEN_EXPIRATION_TIME)
+            self.session.headers.pop('Authorization', None)
 
     def terminate(self):
         self.session.close()
@@ -211,36 +212,24 @@ class OpenSubtitlesComProvider(ProviderRetryMixin, Provider):
     def server_url(self):
         return f'https://{self.server_hostname}/api/v1/'
 
-    def login(self, is_retry=False):
-        r = self.checked(
+    def login(self):
+        response = self.checked(
             lambda: self.session.post(self.server_url() + 'login',
                                       json={"username": self.username, "password": self.password},
                                       allow_redirects=False,
                                       timeout=30),
-            is_retry=is_retry)
-
+            is_retry=True)
         try:
-            self.token = r.json()['token']
-        except (ValueError, JSONDecodeError, AttributeError):
-            log_request_response(r)
-            raise ProviderError("Cannot get token from provider login response")
-        else:
-            log_request_response(r, non_standard=False)
-            region.set("oscom_token", self.token)
+            payload = response.json()
+            token, server = payload['token'], payload['base_url']
+            if not isinstance(token, str) or not token or server not in (API_HOST, VIP_HOST):
+                raise ValueError
+        except (ValueError, KeyError, TypeError):
+            raise ProviderError("Invalid OpenSubtitles login response") from None
 
-        try:
-            self.server_hostname = r.json()['base_url']
-        except (ValueError, JSONDecodeError):
-            log_request_response(r)
-            raise ProviderError("Cannot get server from provider login response")
-        else:
-            log_request_response(r, non_standard=False)
-            region.set("oscom_server", self.server_hostname)
-        finally:
-            if self.server_hostname.startswith('vip'):
-                self.session.headers.update({'Authorization': 'Bearer ' + self.token})
-            else:
-                self.session.headers.pop('Authorization', None)
+        self._set_session(token, server)
+        region.set("oscom_token", token)
+        region.set("oscom_server", server)
 
     @staticmethod
     def sanitize_external_ids(external_id):
@@ -258,7 +247,7 @@ class OpenSubtitlesComProvider(ProviderRetryMixin, Provider):
 
         results = self.retry(
             lambda: self.checked(
-                lambda: self.session.get(self.server_url() + 'features', params=parameters, timeout=30),
+                lambda: self.session.get(self.server_url() + 'features', params=parameters, allow_redirects=False, timeout=30),
                 validate_json=True,
                 json_key_name='data'
             ),
@@ -378,7 +367,7 @@ class OpenSubtitlesComProvider(ProviderRetryMixin, Provider):
         # query the server
         res = self.retry(
             lambda: self.checked(
-                lambda: self.session.get(self.server_url() + 'subtitles', params=params, timeout=30),
+                lambda: self.session.get(self.server_url() + 'subtitles', params=params, allow_redirects=False, timeout=30),
                 validate_json=True,
                 json_key_name='data'
             ),
@@ -477,7 +466,7 @@ class OpenSubtitlesComProvider(ProviderRetryMixin, Provider):
                                           headers={'Accept': 'application/json',
                                                    'Content-Type': 'application/json',
                                                    'Authorization': 'Bearer ' + self.token},
-                                          timeout=30),
+                                          allow_redirects=False, timeout=30),
                 validate_json=True,
                 json_key_name='link'
             ),
@@ -490,14 +479,16 @@ class OpenSubtitlesComProvider(ProviderRetryMixin, Provider):
 
         r = self.retry(
             lambda: self.checked(
-                lambda: self.session.get(subtitle.download_link, timeout=30),
+                # Signed file links can point to a separate download host.
+                lambda: self.session.get(subtitle.download_link, timeout=30,
+                                         headers={'Authorization': None, 'Api-Key': None}),
                 validate_content=True
             ),
             amount=retry_amount
         )
 
         if not r:
-            logger.debug(f'Could not download subtitle from {subtitle.download_link}')
+            logger.debug('Could not download subtitle from signed link')
             subtitle.content = None
             return
         else:
@@ -508,6 +499,7 @@ class OpenSubtitlesComProvider(ProviderRetryMixin, Provider):
         logger.debug('Authentication failed: clearing cache and attempting to login.')
         region.delete("oscom_token")
         region.delete("oscom_server")
+        self.server_hostname = API_HOST
         self.session.headers.pop('Authorization', None)
         return
 
@@ -524,26 +516,26 @@ class OpenSubtitlesComProvider(ProviderRetryMixin, Provider):
         :return: the response.
 
         """
-        response = None
         try:
-            try:
-                response = fn()
-            except APIThrottled:
-                if not raise_api_limit:
-                    logger.info("API request limit hit, waiting and trying again once.")
-                    time.sleep(15)
-                    return self.checked(fn, raise_api_limit=True)
-                raise
-            except (ConnectionError, Timeout, ReadTimeout):
-                raise ServiceUnavailable(f'Unknown Error, empty response: {response.status_code}: {response}')
-            except Exception:
-                logger.exception('Unhandled exception raised.')
-                raise ProviderError('Unhandled exception raised. Check log.')
-            else:
-                status_code = response.status_code
-        except Exception:
-            status_code = None
+            response = fn()
+            if response.status_code == 502:
+                # A POST may already have consumed quota. Only repeat reads.
+                if response.request.method != 'GET':
+                    raise ServiceUnavailable('OpenSubtitles.com gateway unavailable')
+                raise APIThrottled()
+        except APIThrottled:
+            if raise_api_limit:
+                raise ServiceUnavailable('OpenSubtitles.com gateway unavailable')
+            logger.info("API request limit hit, waiting and trying again once.")
+            time.sleep(15)
+            return self.checked(fn, raise_api_limit=True, validate_json=validate_json,
+                                json_key_name=json_key_name, validate_content=validate_content, is_retry=is_retry)
+        except (ConnectionError, Timeout, ReadTimeout) as error:
+            raise ServiceUnavailable('OpenSubtitles.com connection failed') from error
         else:
+            status_code = response.status_code
+            if 300 <= status_code < 400:
+                raise ConfigurationError('Unexpected OpenSubtitles.com API redirect')
             if status_code == 400:
                 try:
                     json_response = response.json()
@@ -555,17 +547,18 @@ class OpenSubtitlesComProvider(ProviderRetryMixin, Provider):
                     raise ConfigurationError(message)
             elif status_code == 401:
                 log_request_response(response)
+                if validate_content:
+                    raise ProviderError('Subtitle download link was rejected')
                 self.reset_token()
                 if is_retry:
                     raise AuthenticationError('Login failed')
-                else:
-                    time.sleep(1)
-                    self.login(is_retry=True)
-                    self.checked(fn, raise_api_limit=raise_api_limit, validate_json=validate_json,
-                                 json_key_name=json_key_name, validate_content=validate_content, is_retry=True)
+                time.sleep(1)
+                self.login()
+                return self.checked(fn, raise_api_limit=raise_api_limit, validate_json=validate_json,
+                                    json_key_name=json_key_name, validate_content=validate_content, is_retry=True)
             elif status_code == 403:
                 log_request_response(response)
-                raise ProviderError("Bazarr API key seems to be in problem")
+                raise ConfigurationError("OpenSubtitles.com denied API access. Check the application key.")
             elif status_code == 406:
                 try:
                     json_response = response.json()
@@ -585,9 +578,6 @@ class OpenSubtitlesComProvider(ProviderRetryMixin, Provider):
             elif status_code == 429:
                 log_request_response(response)
                 raise TooManyRequests()
-            elif status_code == 502:
-                # this one should deal with Bad Gateway issue on their side.
-                raise APIThrottled()
             elif 500 <= status_code <= 599:
                 raise ProviderError(response.reason)
 
@@ -609,49 +599,12 @@ class OpenSubtitlesComProvider(ProviderRetryMixin, Provider):
                     logger.error('Download link returned no content attribute.')
                     return False
                 elif not response.content:
-                    logger.error(f'This download link returned empty content: {response.url}')
+                    logger.error('Download link returned empty content.')
                     return False
 
         return response
 
 
-def log_request_response(response, non_standard=True):
-    if not response or not response.request:
-        logger.debug("No request or response to log.")
-        return
-
-    redacted_request_headers = response.request.headers
-    if 'Authorization' in redacted_request_headers and isinstance(redacted_request_headers['Authorization'], str):
-        redacted_request_headers['Authorization'] = redacted_request_headers['Authorization'][:-8]+8*'x'
-
-    redacted_request_body = None
-    if response.request.body:
-        try:
-            redacted_request_body = json.loads(response.request.body)
-        except json.JSONDecodeError:
-            logger.debug(f"Request body could not be parsed as JSON: {response.request.body!r}.")
-        else:
-            if 'password' in redacted_request_body:
-                redacted_request_body['password'] = 'redacted'
-
-    redacted_response_body = None
-    try:
-        redacted_response_body = json.loads(response.text)
-    except json.JSONDecodeError:
-        logger.debug(f"Response body could not be parsed as JSON: {response.text!r}.")
-    else:
-        if 'token' in redacted_response_body and isinstance(redacted_response_body['token'], str):
-            redacted_response_body['token'] = redacted_response_body['token'][:-8] + 8 * 'x'
-
-    if non_standard:
-        logger.debug("opensubtitlescom returned a non standard response. Logging request/response for debugging "
-                     "purpose.")
-    else:
-        logger.debug("opensubtitlescom returned a standard response. Logging request/response for debugging purpose.")
-    logger.debug(f"Request URL: {response.request.url}")
-    logger.debug(f"Request Headers: {redacted_request_headers}")
-    logger.debug(f"Request Body: "
-                 f"{json.dumps(redacted_request_body) if redacted_request_body else response.request.body}")
-    logger.debug(f"Response Status Code: {response.status_code}")
-    logger.debug(f"Response Headers: {response.headers}")
-    logger.debug(f"Response Body: {json.dumps(redacted_response_body) if redacted_response_body else response.text}")
+def log_request_response(response):
+    # The body, headers and URL may carry credentials or signed download links.
+    logger.debug("OpenSubtitles.com returned HTTP %s", response.status_code)

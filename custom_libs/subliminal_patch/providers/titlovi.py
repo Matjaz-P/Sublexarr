@@ -27,7 +27,6 @@ from subliminal.subtitle import fix_line_ending
 from subzero.language import Language
 from dogpile.cache.api import NO_VALUE
 from subliminal.cache import region
-from six.moves import map
 
 SHOW_EXPIRATION_TIME = timedelta(hours=3).total_seconds()
 
@@ -213,7 +212,10 @@ class TitloviProvider(Provider, ProviderSubtitleArchiveMixin):
             logger.info('Filtered language list %r', used_languages)
 
         # convert list of languages into search string
-        langs = '|'.join(map(str, [l.titlovi for l in used_languages]))
+        # Titlovi labels both sr and sr-Latn as Srpski and uses a separate
+        # Cirilica code for sr-Cyrl. Preserve the requested variant on return.
+        requested = {language.titlovi: language for language in used_languages}
+        langs = '|'.join(requested)
 
         # set query params
         search_params['query'] = title
@@ -261,9 +263,9 @@ class TitloviProvider(Provider, ProviderSubtitleArchiveMixin):
             logger.error(e)
 
         for sub in query_results:
-            sub_lang = Language.fromtitlovi(sub.get('Lang'))
-            if sub_lang not in languages:
-                logger.debug('Subtitle language %r not in requested languages %r', sub_lang, languages)
+            sub_lang = requested.get(sub.get('Lang'))
+            if sub_lang is None:
+                logger.debug('Subtitle language %r not in requested languages %r', sub.get('Lang'), languages)
                 continue
 
             # title and alternate title
@@ -346,48 +348,48 @@ class TitloviProvider(Provider, ProviderSubtitleArchiveMixin):
 
             raise ProviderError('Unidentified archive type')
 
-        subs_in_archive = archive.namelist()
+        with archive:
+            members = archive.namelist()
+            has_multiple = len(members) > 1
+            bundle = has_multiple and subtitle.language in ('sr', 'sr-Latn', 'sr-Cyrl')
+            if subtitle.is_pack or bundle:
+                members = [name for name in members if name.lower().endswith(
+                    ('.srt', '.sub', '.ssa', '.ass', '.vtt', '.smi', '.mpl'))]
+                if not members:
+                    subtitle.content = None
+                    return
+            if has_multiple and subtitle.is_pack:
+                # Match the requested episode before choosing a script.
+                episode = re.compile(
+                    rf'(?<!\d)(?:{subtitle.season:02}x|s{subtitle.season:02}e){subtitle.episode:02}(?!\d)', re.I)
+                members = [name for name in members if episode.search(name)]
+                if not members:
+                    subtitle.content = None
+                    return
+            if bundle:
+                self.get_subtitle_from_bundled_archive(subtitle, members, archive)
+            elif subtitle.is_pack:
+                self._read_member(subtitle, members[0], archive)
+            else:
+                subtitle.content = self.get_subtitle_from_archive(subtitle, archive)
 
-        if len(subs_in_archive) > 1 and subtitle.is_pack:
-            # if subtitle is a pack, try to find the right subtitle by format SSxEE or SxxEyy
-            self.get_subtitle_from_pack(subtitle, subs_in_archive, archive)
-        elif len(subs_in_archive) > 1 and (subtitle.language == 'sr' or subtitle.language == 'sr-Cyrl'):
-            # if Serbian lat and cyr versions are packed together, try to find right version
-            self.get_subtitle_from_bundled_archive(subtitle, subs_in_archive, archive)
-        else:
-            # use default method for everything else
-            subtitle.content = self.get_subtitle_from_archive(subtitle, archive)
+    @staticmethod
+    def _read_member(subtitle, name, archive):
+        content = read_archive_member(archive, name) if name else None
+        subtitle.content = fix_line_ending(content) if content else None
 
-    def get_subtitle_from_pack(self, subtitle, subs_in_archive, archive):
-        # try to find the right subtitle, it should contain season and episode number in format SSxEE or SxxEyy
-        format1 = '%.2dx%.2d' % (subtitle.season, subtitle.episode)
-        format2 = 's%.2de%.2d' % (subtitle.season, subtitle.episode)
-        for sub_name in subs_in_archive:
-            if format1 in sub_name.lower() or format2 in sub_name.lower():
-                subtitle.content = fix_line_ending(read_archive_member(archive, sub_name))
-                return
-    
     def get_subtitle_from_bundled_archive(self, subtitle, subs_in_archive, archive):
-        sr_lat_subs = []
-        sr_cyr_subs = []
-        sub_to_extract = None
-
-        for sub_name in subs_in_archive:
-            _sub_name = sub_name.lower()
-
-            if not ('.cyr' in _sub_name or '.cir' in _sub_name or 'cyr)' in _sub_name):
-                sr_lat_subs.append(sub_name)
-
-            if ('.cyr' in sub_name or '.cir' in _sub_name) and not '.lat' in _sub_name.lower():
-                sr_cyr_subs.append(sub_name)
-
-        if subtitle.language == 'sr':
-            if len(sr_lat_subs) > 0:
-                sub_to_extract = sr_lat_subs[0]
-
-        if subtitle.language == 'sr-Cyrl':
-            if len(sr_cyr_subs) > 0:
-                sub_to_extract = sr_cyr_subs[0]
-
-        logger.info(u'Using %s from the archive', sub_to_extract)
-        subtitle.content = fix_line_ending(read_archive_member(archive, sub_to_extract))
+        # Prefer an explicit script. A plain name paired with a Cyrillic file
+        # is normally Latin. Never pick an opposite-script file or README.
+        cyrillic = subtitle.language == 'sr-Cyrl'
+        fallback = None
+        for name in subs_in_archive:
+            tags = set(re.split(r'[\W_]+', name.lower()))
+            cyr = bool(tags & {'cyr', 'cyrl', 'cir', 'cirilica', 'ćir', 'ćirilica', 'cyrillic'})
+            lat = bool(tags & {'lat', 'latn', 'latin', 'latinica'})
+            if (cyr if cyrillic else lat) and cyr != lat:
+                self._read_member(subtitle, name, archive)
+                return
+            if not cyr and not lat and not cyrillic and fallback is None:
+                fallback = name
+        self._read_member(subtitle, fallback, archive)

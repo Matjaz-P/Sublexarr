@@ -208,6 +208,7 @@ class FFmpegProvider(Provider):
                 'subtitle': {
                     'id': Basic('index', data_type=int, allow_fallback=True, description='subtitle track number'),
                     'name': Property('tags.title', description='subtitle track name'),
+                    'handler_name': Property('tags.handler_name', description='MP4 subtitle handler name'),
                     'language': Language('tags.language', description='subtitle language'),
                     'hearing_impaired': YesNo(
                         'disposition.hearing_impaired', hide_value=False, description='subtitle hearing impaired'

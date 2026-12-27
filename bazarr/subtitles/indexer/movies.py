@@ -14,7 +14,7 @@ from languages.get_languages import alpha2_from_alpha3, get_language_set
 from app.config import settings
 from utilities.helper import get_subtitle_destination_folder
 from utilities.path_mappings import path_mappings
-from utilities.video_analyzer import embedded_subs_reader
+from utilities.video_analyzer import embedded_subs_reader, ignored_subtitle_codec
 from app.event_handler import event_stream
 from subtitles.indexer.utils import guess_external_subtitles, get_external_subtitles_path
 from subtitles.pool import get_language_equals
@@ -62,11 +62,7 @@ def store_subtitles_movie(radarr_id, use_cache=True):
                 for track_id, subtitle_language, subtitle_forced, subtitle_hi, subtitle_codec in subtitle_languages:
                     try:
                         # Skip subtitles track using codecs that the user doesn't want to index
-                        if (settings.general.ignore_pgs_subs and subtitle_codec.lower() == "pgs") or \
-                                (settings.general.ignore_vobsub_subs and subtitle_codec.lower() ==
-                                 "vobsub") or \
-                                (settings.general.ignore_ass_subs and subtitle_codec.lower() ==
-                                 "ass"):
+                        if ignored_subtitle_codec(subtitle_codec):
                             logging.debug(f"BAZARR skipping {subtitle_codec} sub for language: "
                                           f"{alpha2_from_alpha3(subtitle_language)}")
                             continue

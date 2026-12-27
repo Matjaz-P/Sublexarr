@@ -2,7 +2,6 @@
 
 import logging
 import json
-import time
 import threading
 from urllib.parse import quote
 
@@ -35,7 +34,40 @@ last_episode_event_data = None
 last_movie_event_data = None
 
 
-class SonarrSignalrClientLegacy:
+class _LiveFeed:
+    """Serialize starts and retries for one manager without blocking settings requests."""
+
+    def __init__(self):
+        self._restart_requested = threading.Event()
+        self._worker_lock = threading.Lock()
+        self._worker = None
+
+    def request_restart(self):
+        # A save during negotiation will replace the old connection once that
+        # attempt returns. Wake a sleeping retry immediately and coalesce saves.
+        with self._worker_lock:
+            self._restart_requested.set()
+            self.connected = False
+            if self._worker is None:
+                self._worker = threading.Thread(target=self._run_restarts, name=type(self).__name__, daemon=True)
+                self._worker.start()
+
+    def _run_restarts(self):
+        while True:
+            with self._worker_lock:
+                if not self._restart_requested.is_set():
+                    self._worker = None
+                    return
+                self._restart_requested.clear()
+            try:
+                self.restart()
+            except Exception:
+                # Exceptions can contain a complete SignalR URL including its token.
+                self.connected = False
+                logging.warning('%s could not start live updates. Check the address and API key.', type(self).__name__)
+
+
+class SonarrSignalrClientLegacy(_LiveFeed):
     def __init__(self):
         super(SonarrSignalrClientLegacy, self).__init__()
         self.apikey_sonarr = None
@@ -59,11 +91,11 @@ class SonarrSignalrClientLegacy:
             event_stream(type='badges')
             logging.info('BAZARR trying to connect to Sonarr SignalR feed...')
             self.configure()
-            while not self.connection.started:
+            while not self._restart_requested.is_set() and not self.connection.started:
                 try:
                     self.connection.start()
                 except ConnectionError:
-                    time.sleep(5)
+                    self._restart_requested.wait(5)
                 except json.decoder.JSONDecodeError:
                     logging.error("BAZARR cannot parse JSON returned by SignalR feed. This is caused by a permissions "
                                   "issue when Sonarr try to access its /config/.config directory."
@@ -75,6 +107,8 @@ class SonarrSignalrClientLegacy:
                     self.stop()
                     break
                 else:
+                    if self._restart_requested.is_set():
+                        return
                     self.connected = True
                     event_stream(type='badges')
                     logging.info('BAZARR SignalR client for Sonarr is connected and waiting for events.')
@@ -104,7 +138,7 @@ class SonarrSignalrClientLegacy:
         self.connected = False
         event_stream(type='badges')
         logging.error('BAZARR connection to Sonarr SignalR feed has been lost.')
-        self.restart()
+        self.request_restart()
 
     def configure(self):
         self.apikey_sonarr = settings.sonarr.apikey
@@ -119,7 +153,7 @@ class SonarrSignalrClientLegacy:
         self.connection.exception += self.exception_handler
 
 
-class SonarrSignalrClient:
+class SonarrSignalrClient(_LiveFeed):
     def __init__(self):
         super(SonarrSignalrClient, self).__init__()
         self.apikey_sonarr = None
@@ -132,11 +166,11 @@ class SonarrSignalrClient:
             return
         self.configure()
         logging.info('BAZARR trying to connect to Sonarr SignalR feed...')
-        while self.connection.transport.state.value not in [0, 1, 2]:
+        while not self._restart_requested.is_set() and self.connection.transport.state.value not in [0, 1, 2]:
             try:
                 self.connection.start()
             except ConnectionError:
-                time.sleep(5)
+                self._restart_requested.wait(5)
 
     def stop(self):
         self.connected = False
@@ -161,9 +195,11 @@ class SonarrSignalrClient:
         self.connected = False
         event_stream(type='badges')
         logging.error("BAZARR connection to Sonarr SignalR feed has failed. We'll try to reconnect.")
-        self.restart()
+        self.request_restart()
 
     def on_connect_handler(self):
+        if self._restart_requested.is_set():
+            return
         self.connected = True
         event_stream(type='badges')
         logging.info('BAZARR SignalR client for Sonarr is connected and waiting for events.')
@@ -196,7 +232,7 @@ class SonarrSignalrClient:
         self.connection.on("receiveMessage", feed_queue)
 
 
-class RadarrSignalrClient:
+class RadarrSignalrClient(_LiveFeed):
     def __init__(self):
         super(RadarrSignalrClient, self).__init__()
         self.apikey_radarr = None
@@ -209,11 +245,11 @@ class RadarrSignalrClient:
             return
         self.configure()
         logging.info('BAZARR trying to connect to Radarr SignalR feed...')
-        while self.connection.transport.state.value not in [0, 1, 2]:
+        while not self._restart_requested.is_set() and self.connection.transport.state.value not in [0, 1, 2]:
             try:
                 self.connection.start()
             except ConnectionError:
-                time.sleep(5)
+                self._restart_requested.wait(5)
 
     def stop(self):
         self.connected = False
@@ -238,9 +274,11 @@ class RadarrSignalrClient:
         self.connected = False
         event_stream(type='badges')
         logging.error("BAZARR connection to Radarr SignalR feed has failed. We'll try to reconnect.")
-        self.restart()
+        self.request_restart()
 
     def on_connect_handler(self):
+        if self._restart_requested.is_set():
+            return
         self.connected = True
         event_stream(type='badges')
         logging.info('BAZARR SignalR client for Radarr is connected and waiting for events.')

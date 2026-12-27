@@ -7,6 +7,7 @@ those deques and the last-event globals for fresh ones, so the threads cannot dr
 queued. Connections are mocks, and sleep is patched so reconnect loops finish immediately.
 """
 import json
+import threading
 from collections import deque
 from types import SimpleNamespace
 from unittest import mock
@@ -100,7 +101,7 @@ def test_start_retries_connection_errors_until_connected(client_cls, name, job_i
     monkeypatch.setattr(sr, "HubConnectionBuilder", lambda: _builder(connection))
 
     client = client_cls()
-    with mock.patch.object(sr.time, "sleep") as sleep:
+    with mock.patch.object(client._restart_requested, "wait") as sleep:
         client.start()
 
     assert connection.start.call_count == 3
@@ -168,7 +169,7 @@ def test_exception_handler_clears_queue_and_restarts(client_cls, name, job_id, l
     client = client_cls()
     client.connected = True
 
-    with mock.patch.object(client, "restart") as restart:
+    with mock.patch.object(client, "request_restart") as restart:
         client.exception_handler()
 
     assert len(queue) == 0
@@ -317,7 +318,7 @@ def test_legacy_start_retries_then_connects(sr_settings, legacy_connection, stre
     client = sr.SonarrSignalrClientLegacy()
 
     with mock.patch.object(sr.get_sonarr_info, "is_legacy", return_value=False), \
-            mock.patch.object(sr.time, "sleep") as sleep, \
+            mock.patch.object(client._restart_requested, "wait") as sleep, \
             mock.patch.object(sr, "scheduler") as scheduler:
         client.start()
 
@@ -332,7 +333,7 @@ def test_legacy_start_stops_on_unparseable_json(sr_settings, legacy_connection, 
     client = sr.SonarrSignalrClientLegacy()
 
     with mock.patch.object(sr.get_sonarr_info, "is_legacy", return_value=False), \
-            mock.patch.object(sr.time, "sleep") as sleep:
+            mock.patch.object(client._restart_requested, "wait") as sleep:
         client.start()
 
     sleep.assert_not_called()
@@ -520,3 +521,60 @@ def test_dispatch_ignores_unknown_topic(dispatch, stream):
     dispatch.update_one_series.assert_not_called()
     dispatch.update_one_movie.assert_not_called()
     stream.assert_called_with(type="badges")
+
+
+@pytest.mark.parametrize("client_cls", [sr.RadarrSignalrClient, sr.SonarrSignalrClient, sr.SonarrSignalrClientLegacy])
+def test_save_does_not_wait_for_negotiation_and_later_saves_coalesce(client_cls, sr_settings):
+    client = client_cls()
+    entered, release, returned = threading.Event(), threading.Event(), threading.Event()
+    calls = []
+
+    def stalled_restart():
+        calls.append(threading.current_thread())
+        entered.set()
+        release.wait(5)
+
+    def save():
+        client.request_restart()
+        returned.set()
+
+    with mock.patch.object(client, "restart", stalled_restart):
+        caller = threading.Thread(target=save, daemon=True)
+        caller.start()
+        try:
+            assert entered.wait(2)
+            assert returned.wait(2)
+            client.request_restart()
+            client.request_restart()
+            assert len(calls) == 1
+        finally:
+            release.set()
+            caller.join(2)
+        calls[0].join(2)
+        assert not calls[0].is_alive()
+        assert calls == [calls[0], calls[0]]
+
+
+@pytest.mark.parametrize("client_cls, name, job_id, live_flag", CLIENTS)
+def test_disabling_feed_interrupts_retry_and_stops_old_connection(client_cls, name, job_id, live_flag,
+                                                                sr_settings, monkeypatch):
+    attempted = threading.Event()
+    failing = _connection()
+
+    def fail():
+        attempted.set()
+        raise ConnectionError("unavailable")
+
+    failing.start.side_effect = fail
+    monkeypatch.setattr(sr, "HubConnectionBuilder", lambda: _builder(failing))
+    client = client_cls()
+    client.request_restart()
+    assert attempted.wait(2)
+    worker = client._worker
+    setattr(sr_settings.general, "use_" + name, False)
+    client.request_restart()
+    worker.join(2)
+    assert not worker.is_alive()
+    failing.start.assert_called_once()
+    failing.stop.assert_called_once()
+    assert not client.connected

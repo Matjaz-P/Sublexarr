@@ -21,21 +21,33 @@ def get_matching_profile(tags, language_profiles):
     return matching_profile
 
 
+def _movie_artwork(images):
+    """Prefer Radarr's cover types, with positional fallback for older untyped entries."""
+    covers = {}
+    for index, image in enumerate(images or []):
+        if not isinstance(image, dict) or not isinstance(image.get('url'), str) or not image['url']:
+            continue
+        kind = image.get('coverType')
+        if not kind and index < 2:
+            kind = ('poster', 'fanart')[index]
+        if kind in ('poster', 'fanart'):
+            covers[kind] = image['url']
+
+    poster = covers.get('poster', '')
+    if poster:
+        path, separator, query = poster.partition('?')
+        stem, extension = os.path.splitext(path)
+        poster = f'{stem}-500{extension}{separator}{query}'
+    return poster, covers.get('fanart', '')
+
+
 def movieParser(movie, action, tags_dict, language_profiles, movie_default_profile, audio_profiles):
     if 'movieFile' in movie:
         try:
             overview = str(movie['overview'])
         except Exception:
             overview = ""
-        try:
-            poster_big = movie['images'][0]['url']
-            poster = f'{os.path.splitext(poster_big)[0]}-500{os.path.splitext(poster_big)[1]}'
-        except Exception:
-            poster = ""
-        try:
-            fanart = movie['images'][1]['url']
-        except Exception:
-            fanart = ""
+        poster, fanart = _movie_artwork(movie.get('images'))
 
         if 'sceneName' in movie['movieFile']:
             sceneName = movie['movieFile']['sceneName']

@@ -49,6 +49,7 @@ class Movies(Resource):
         'radarrId': fields.Integer(),
         'sceneName': fields.String(),
         'subtitles': fields.Nested(get_subtitles_model),
+        'hidden_subtitles': fields.List(fields.Nested(get_subtitles_model), default=[]),
         'tags': fields.List(fields.String),
         'title': fields.String(),
         'year': fields.String(),

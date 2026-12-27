@@ -16,7 +16,7 @@ import pysubs2
 VIDEO = {".mkv", ".mp4", ".m4v", ".avi", ".mov", ".webm", ".ts", ".m2ts"}
 SUBTITLES = {".srt", ".ass", ".ssa", ".vtt"}
 SUBDIRS = {"subs", "subtitles"}
-FLAGS = {"sdh": "sdh", "cc": "cc", "forced": "forced", "foreign": "forced", "default": "default"}
+FLAGS = {"synced": "synced", "sdh": "sdh", "cc": "cc", "forced": "forced", "foreign": "forced", "default": "default"}
 MAX_BYTES = 10 * 1024 * 1024
 
 
@@ -171,13 +171,17 @@ def read_file(source, signature):
     return data
 
 
-def publish(target, payload):
+def publish(target, payload, *, video_mode=None):
     # Publish only a complete file. Neither operation overwrites a concurrent arrival.
     file = NamedTemporaryFile(dir=target.parent, suffix=".tmp", delete=False)
     temp = Path(file.name)
     try:
         with file:
             file.write(payload)
+            if video_mode is not None and os.name != "nt":
+                # A media player may run under a different user. Grant read
+                # access only where the video already grants it.
+                os.fchmod(file.fileno(), 0o600 | (video_mode & 0o044))
         if os.name == "nt":
             os.rename(temp, target)
         else:
@@ -186,7 +190,7 @@ def publish(target, payload):
         temp.unlink(missing_ok=True)
 
 
-def scan(directory, recursive=True, cancel=None, *, extra_formats=(), skip_dirs=()):
+def scan(directory, recursive=True, cancel=None, *, extra_formats=(), skip_dirs=(), max_files=None):
     """Enumerate file names and metadata once. No media or subtitle bodies are read."""
     root = Path(directory).resolve(strict=True)
     if not root.is_dir():
@@ -221,6 +225,8 @@ def scan(directory, recursive=True, cancel=None, *, extra_formats=(), skip_dirs=
                         info = file.stat(follow_symlinks=False)
                         if _link(info) or not stat.S_ISREG(info.st_mode):
                             continue
+                        if max_files is not None and len(videos) + len(subtitles) >= max_files:
+                            raise ValueError("Too many media files. Choose a smaller subfolder.")
                         if ext in VIDEO:
                             videos[path] = _signature(info)
                             groups[folder].append(path)

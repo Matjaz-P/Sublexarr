@@ -11,7 +11,7 @@ from flask_restx import Resource, Namespace, reqparse, fields, marshal
 from app.database import TableEpisodes, TableShows, database, select, get_subtitles
 from utilities.path_mappings import path_mappings
 from app.get_providers import get_providers
-from subtitles.manual import manual_search, episode_manually_download_specific_subtitle
+from subtitles.manual import manual_search, search_language, episode_manually_download_specific_subtitle
 from subtitles.indexer.series import store_subtitles, list_missing_subtitles
 from subtitles.language_utils import has_unindexed_external_subtitle
 
@@ -24,6 +24,9 @@ api_ns_providers_episodes = Namespace('Providers Episodes', description='List an
 class ProviderEpisodes(Resource):
     get_request_parser = reqparse.RequestParser()
     get_request_parser.add_argument('episodeid', type=int, required=True, help='Episode ID')
+
+    get_request_parser.add_argument('language', type=search_language, location='args',
+                                    help='Optional language for this search only')
 
     get_response_model = api_ns_providers_episodes.model('ProviderEpisodesGetResponse', {
         'dont_matches': fields.List(fields.String),
@@ -91,7 +94,8 @@ class ProviderEpisodes(Resource):
 
         providers_list = get_providers()
 
-        data = manual_search(episodePath, profileId, providers_list, sceneName, title, 'series')
+        data = manual_search(episodePath, profileId, providers_list, sceneName, title, 'series',
+                             language=args.get('language'))
         if isinstance(data, str):
             return data, 500
         return cast(JsonObject, marshal(data, self.get_response_model, envelope='data'))

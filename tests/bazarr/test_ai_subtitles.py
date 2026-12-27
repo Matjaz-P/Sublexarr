@@ -211,3 +211,29 @@ def test_ocr_wait_is_cancellable(mocker, tmp_path):
         bitmap.extract_bitmap(tmp_path / "film.mkv", 1, "eng", tmp_path / "film.en.srt", 100)
     lock.release.assert_not_called()
     lock.acquire.assert_called_once_with(timeout=0.5)
+
+
+def test_folder_gemini_resumes_in_a_different_staging_directory(translate, english, mocker, tmp_path):
+    from app import config
+    from utilities.folder_actions import _translate
+    from desktop.library import Track
+
+    mocker.patch.object(config, "settings", gemini.settings)
+    post = mocker.patch.object(gemini.requests, "post", side_effect=[
+        response((0, "Dobro jutro!")), response(status=429), response((1, "Kje smo?"))])
+    video = tmp_path / "Film.mkv"
+    track = Track("en", "srt")
+    with pytest.raises(RuntimeError, match="rate limited"):
+        _translate(video, english, tmp_path / "first.srt", "en", "sl", track, "gemini", 55)
+
+    gemini._GEMINI_KEY_COOLDOWNS.clear()
+    directory = tmp_path / "retry"
+    directory.mkdir()
+    second = directory / "source.srt"
+    second.write_bytes(english.read_bytes())
+    dest = directory / "translated.srt"
+    _translate(video, second, dest, "en", "sl", track, "gemini", 56)
+    assert post.call_count == 3
+    assert [s.content for s in srt.parse(dest.read_text(encoding="utf-8"))] == ["Dobro jutro!", "Kje smo?"]
+    gemini.history_log_movie.assert_not_called()
+    assert not (tmp_path / "Film.sl.srt").exists()

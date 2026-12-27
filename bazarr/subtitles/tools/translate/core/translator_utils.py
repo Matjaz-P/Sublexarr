@@ -193,6 +193,8 @@ def add_translator_info(dest_srt_file, info):
 
 
 def get_description(media_type, radarr_id, sonarr_series_id):
+    if media_type == 'folder':
+        return ""
     try:
         if media_type in ('movies', 'movie'):
             movie = database.execute(
@@ -230,6 +232,8 @@ def get_title(
         sonarr_series_id: Union[int, None] = None,
         sonarr_episode_id: Union[int, None] = None
 ) -> str:
+    if media_type == 'folder':
+        return ""
     try:
         if media_type in ("movies", "movie"):
             if radarr_id is None:

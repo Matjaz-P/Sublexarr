@@ -102,6 +102,9 @@ class GeminiTranslatorService:
         else:
             message = (f"{language_from_alpha2(self.from_lang)} subtitles translated to "
                        f"{language_from_alpha3(self.to_lang)}.")
+            # Standalone output is reviewed before saving and has no manager history row.
+            if self.media_type == 'folder':
+                return self.dest_srt_file
             result = create_process_result(message, self.video_path, self.orig_to_lang, self.forced, self.hi,
                                            self.dest_srt_file, self.media_type)
 
@@ -124,8 +127,11 @@ class GeminiTranslatorService:
 
     def _check_saved_progress(self, original_text, subtitles):
         """Restore only the validated prefix of the same source, model and language pair."""
-        identity = [self.source_srt_file, self.output_file, self.from_lang, self.target_language,
-                    self.model_name, original_text]
+        # Folder jobs create new temporary SRT paths on every attempt. Keep the
+        # checkpoint tied to the video, source content, model and language pair.
+        identity = (['folder', self.video_path] if self.media_type == 'folder'
+                    else [self.source_srt_file, self.output_file])
+        identity.extend([self.from_lang, self.target_language, self.model_name, original_text])
         digest = hashlib.sha256(json.dumps(identity, ensure_ascii=False).encode()).hexdigest()
         self.progress_file = Path(args.config_dir, "cache", "translations", digest + ".json")
         try:

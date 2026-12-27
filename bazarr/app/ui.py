@@ -14,6 +14,8 @@ from constants import HEADERS
 from literals import FILE_LOG
 from sonarr.info import url_api_sonarr
 from radarr.info import url_api_radarr
+from utilities.collection import collection
+from utilities.folder_libraries import libraries
 from utilities.helper import check_credentials
 from utilities.central import get_log_file_path
 
@@ -206,6 +208,18 @@ def _proxy_image(url_image):
                         headers={'Cache-Control': f'private, max-age={_IMAGE_CACHE_MAX_AGE}'})
 
 
+@ui_bp.route('/images/collection/<scan_id>/<int:index>', methods=['GET'])
+@check_login
+def collection_image(scan_id, index):
+    scanner = collection if scan_id == collection.current_id else libraries.by_scan(scan_id)
+    image = scanner.poster(scan_id, index) if scanner else None
+    if image is None:
+        return '', 404
+    data, mimetype = image
+    return Response(data, mimetype=mimetype, headers={'Cache-Control': 'private, max-age=3600',
+                                                      'X-Content-Type-Options': 'nosniff'})
+
+
 @ui_bp.route('/images/series/<path:url>', methods=['GET'])
 @check_login
 def series_images(url):
@@ -294,11 +308,13 @@ def proxy(protocol, url):
     if protocol.lower() not in ['http', 'https']:
         return dict(status=False, error='Unsupported protocol', code=0)
     url = f'{protocol}://{unquote(url)}'
-    params = request.args
+    headers = HEADERS.copy()
+    if manager_key := request.headers.get('X-Arr-Api-Key'):
+        headers['X-Api-Key'] = manager_key
     try:
-        result = requests.get(url, params, allow_redirects=False, verify=False, timeout=5, headers=HEADERS)
-    except Exception as e:
-        return dict(status=False, error=repr(e))
+        result = requests.get(url, request.args, allow_redirects=False, verify=False, timeout=5, headers=headers)
+    except requests.RequestException:
+        return dict(status=False, error='Connection failed. Check the address and port.', code=0)
     else:
         if result.status_code == 200:
             try:
@@ -314,4 +330,4 @@ def proxy(protocol, url):
         elif 300 <= result.status_code <= 399:
             return dict(status=False, error='Wrong URL Base.', code=result.status_code)
         else:
-            return dict(status=False, error=result.raise_for_status(), code=result.status_code)
+            return dict(status=False, error='Unexpected server response.', code=result.status_code)

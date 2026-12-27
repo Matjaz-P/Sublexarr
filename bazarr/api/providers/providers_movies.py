@@ -11,7 +11,7 @@ from flask_restx import Resource, Namespace, reqparse, fields, marshal
 from app.database import TableMovies, database, select, get_subtitles
 from utilities.path_mappings import path_mappings
 from app.get_providers import get_providers
-from subtitles.manual import manual_search, movie_manually_download_specific_subtitle
+from subtitles.manual import manual_search, search_language, movie_manually_download_specific_subtitle
 from subtitles.indexer.movies import store_subtitles_movie, list_missing_subtitles_movies
 from subtitles.language_utils import has_unindexed_external_subtitle
 
@@ -25,6 +25,9 @@ api_ns_providers_movies = Namespace('Providers Movies', description='List and do
 class ProviderMovies(Resource):
     get_request_parser = reqparse.RequestParser()
     get_request_parser.add_argument('radarrid', type=int, required=True, help='Movie ID')
+
+    get_request_parser.add_argument('language', type=search_language, location='args',
+                                    help='Optional language for this search only')
 
     get_response_model = api_ns_providers_movies.model('ProviderMoviesGetResponse', {
         'dont_matches': fields.List(fields.String),
@@ -90,7 +93,8 @@ class ProviderMovies(Resource):
 
         providers_list = get_providers()
 
-        data = manual_search(moviePath, profileId, providers_list, sceneName, title, 'movie')
+        data = manual_search(moviePath, profileId, providers_list, sceneName, title, 'movie',
+                             language=args.get('language'))
         if isinstance(data, str):
             return data, 500
         return cast(JsonObject, marshal(data, self.get_response_model, envelope='data'))

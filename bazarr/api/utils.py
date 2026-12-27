@@ -145,6 +145,38 @@ def get_series_audio_languages(series_ids: list[int]) -> dict[int, list[str | No
     return {series_id: list(names) for series_id, names in languages.items()}
 
 
+def visible_embedded_languages(profile_id: int | None) -> set[str] | None:
+    """Return the same profile/alias filter for title listings and on-demand inspection."""
+    if not settings.general.embedded_subs_show_desired or not profile_id:
+        return None
+    desired_lang_list = get_desired_languages(profile_id)
+    if desired_lang_list is None:
+        return None
+    # Get language equals configuration
+    lang_equals = core._LanguageEquals(get_language_equals())
+    # Convert desired languages to Language objects for expansion
+    desired_lang_objects = set()
+    for lang_code in desired_lang_list:
+        custom = CustomLanguage.from_value(lang_code, "alpha2")
+        if custom:
+            desired_lang_objects.add(custom.subzero_language())
+        else:
+            desired_lang_objects.add(core.Language.fromietf(lang_code))
+    # Expand desired languages with language equals
+    expanded_desired_langs = lang_equals.translate(desired_lang_objects)
+    expanded_desired_lang_codes = set()
+    for lang_obj in expanded_desired_langs:
+        if isinstance(lang_obj, core.Language):
+            custom = CustomLanguage.from_value(lang_obj, "language")
+            if custom:
+                expanded_desired_lang_codes.add(custom.alpha2)
+            else:
+                expanded_desired_lang_codes.add(lang_obj.alpha2)
+        else:
+            expanded_desired_lang_codes.add(str(lang_obj))
+    return expanded_desired_lang_codes
+
+
 def postprocess(item, subtitles=None):
     # Remove ffprobe_cache
     if item.get('radarrId'):
@@ -180,41 +212,19 @@ def postprocess(item, subtitles=None):
     else:
         item['subtitles'] = subtitles
 
-    if settings.general.embedded_subs_show_desired:
-        if item.get('profileId'):
-            desired_lang_list = get_desired_languages(item['profileId'])
-
-            # Get language equals configuration
-            lang_equals = core._LanguageEquals(get_language_equals())
-
-            # Convert desired languages to Language objects for expansion
-            desired_lang_objects = set()
-            for lang_code in desired_lang_list:
-                custom = CustomLanguage.from_value(lang_code, "alpha2")
-                if custom:
-                    desired_lang_objects.add(custom.subzero_language())
-                else:
-                    desired_lang_objects.add(core.Language.fromietf(lang_code))
-
-            # Expand desired languages with language equals
-            expanded_desired_langs = lang_equals.translate(desired_lang_objects)
-            expanded_desired_lang_codes = set()
-            for lang_obj in expanded_desired_langs:
-                if isinstance(lang_obj, core.Language):
-                    custom = CustomLanguage.from_value(lang_obj, "language")
-                    if custom:
-                        expanded_desired_lang_codes.add(custom.alpha2)
-                    else:
-                        expanded_desired_lang_codes.add(lang_obj.alpha2)
-                else:
-                    expanded_desired_lang_codes.add(str(lang_obj))
-
-            # Filter subtitles: keep if code2 is in expanded desired languages or if it has a path (external)
-            item['subtitles'] = [x for x in item['subtitles']
-                                 if isinstance(x, dict) and
-                                 (x.get('code2') in expanded_desired_lang_codes or x.get('path'))]
-        else:
-            item['subtitles'] = [x for x in item['subtitles'] if isinstance(x, dict) and x.get('path')]
+    expanded_desired_lang_codes = visible_embedded_languages(item.get('profileId'))
+    if expanded_desired_lang_codes is not None:
+        visible = []
+        hidden = []
+        for track in item['subtitles']:
+            if not isinstance(track, dict):
+                continue
+            if track.get('path') or track.get('code2') in expanded_desired_lang_codes:
+                visible.append(track)
+            else:
+                hidden.append(track)
+        item['subtitles'] = visible
+        item['hidden_subtitles'] = hidden
 
     item['subtitles'] = sorted(item['subtitles'], key=lambda x: (x.get('name', ''), x.get('forced', False)))
 

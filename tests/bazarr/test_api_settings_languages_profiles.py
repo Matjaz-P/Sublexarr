@@ -128,3 +128,16 @@ def test_basic_profile_without_type_is_still_saved_as_basic(saved, api_client, a
     row = session.execute(select(TableLanguagesProfiles).where(TableLanguagesProfiles.profileId == 3)).scalar_one()
     assert row.profileType == "basic"
     assert json.loads(row.items) == [_item(1, "en")]
+
+
+def test_translation_preference_survives_old_clients_and_can_be_changed(saved, api_client, api_key):
+    session, calls = saved
+    for changes, expected in [({'preferTranslation': True, 'autoTranslateFirst': True}, True), ({}, True),
+                              ({'preferTranslation': False, 'autoTranslateFirst': False}, False)]:
+        result = _post_profiles(api_client, api_key, [_enhanced_profile(**changes)])
+        assert result.status_code < 300
+        session.expire_all()
+        assert session.get(TableLanguagesProfiles, 9).preferTranslation is expected
+        assert session.get(TableLanguagesProfiles, 9).autoTranslateFirst is expected
+    assert _post_profiles(api_client, api_key, [_enhanced_profile(preferTranslation='False')]).status_code == 400
+    assert calls['save_settings'] == 3

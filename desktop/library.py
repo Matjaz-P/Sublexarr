@@ -28,6 +28,10 @@ class Track:
     partial: bool = False
     sidecar: Path | None = None
     signature: tuple = ()
+    # Extra header details are only needed for on-demand track diagnostics.
+    forced: bool = False
+    commentary: bool = False
+    language_source: str = "tag"
 
     @property
     def bitmap(self):
@@ -73,26 +77,92 @@ def cache_id(*fields):
     return hashlib.sha256(json.dumps(fields, default=str).encode()).hexdigest()
 
 
-def probe(video):
+# Only accept complete labels with a recognized language and optional metadata.
+# A release name, a bilingual label or an isolated "HI" flag is not a language.
+_LANGUAGE_TAG = re.compile(r"([a-z]{2,3})(?:[-_][a-z]{4})?(?:[-_](?:[a-z]{2}|\d{3}))?", re.I)
+_QUALIFIERS = re.compile(
+    r"\b(?:subtitles?|captions?|closed captions?|sdh|cc|hi|hearing[ -]impaired|forced(?: only)?|"
+    r"full(?: dialogue)?|signs? and songs?|foreign (?:only|parts)|commentary)\b", re.I)
+_LABEL_SEPARATORS = re.compile(r"[.\s()\[\]_-]+")
+_HI = re.compile(r"\b(?:sdh|cc|hi|hearing[ -]impaired|closed captions?)\b", re.I)
+_FORCED = re.compile(r"\b(?:forced|foreign only|foreign parts)\b", re.I)
+
+
+def _language_code(value):
+    value = value.strip().casefold()
+    code = ALIASES.get(value)
+    if code:
+        return code
+    match = _LANGUAGE_TAG.fullmatch(value)
+    return ALIASES.get(match[1]) if match else None
+
+
+def _label_code(value):
+    # Limit work on arbitrary stream titles. Match an exact ISO name/code first.
+    if not value or len(value) > 100:
+        return None
+    value = value.strip().casefold()
+    if value == "hi":
+        return None
+    label = _QUALIFIERS.sub(" ", value).strip(" .-_()[]")
+    code = _language_code(label)
+    if code:
+        return code
+    # English (US), English [UK], Slovenian (SI) and similar regional labels.
+    label = _LABEL_SEPARATORS.sub(" ", label).strip()
+    match = re.fullmatch(r"(.+) (us|uk|gb|au|ca|si)", label)
+    if match:
+        code = ALIASES.get(match[1])
+        if (match[2] == "si" and code == "sl") or (match[2] != "si" and code == "en"):
+            return code
+    return ALIASES.get(label)
+
+
+def embedded_language(tag, title="", handler=""):
+    """Read an ISO language tag or an unambiguous stream label, without decoding dialogue."""
+    tag = (tag or "").strip().casefold()
+    if tag not in ("", "und", "undefined", "unknown", "unk"):
+        return _language_code(tag), "tag"
+    labels = {code for name in (title, handler) if (code := _label_code(name))}
+    return (labels.pop(), "label") if len(labels) == 1 else (None, "unknown")
+
+
+def embedded_flags(title, handler, *, forced=False, sdh=False, commentary=False):
+    """Use both the stream dispositions and common title/handler qualifiers."""
+    name = " ".join((title or "", handler or "")).replace("_", " ")
+    return (bool(forced or _FORCED.search(name)), bool(sdh or _HI.search(name)),
+            bool(commentary or "commentary" in name.casefold()))
+
+
+def probe(video, *, audio_languages=None):
     import av
     tracks = []
     # Header inspection only. Decode packets only during a selected extraction.
-    with av.open(str(video), options={"protocol_whitelist": "file", "probesize": "1048576",
-                                     "analyzeduration": "1000000"}) as media:
+    # A web scan supplies an already verified open file. Disallow opening
+    # secondary files or network streams described by the container.
+    source = video if hasattr(video, "read") else str(video)
+    protocols = "none" if hasattr(video, "read") else "file"
+    with av.open(source, options={"protocol_whitelist": protocols, "probesize": "1048576",
+                                  "analyzeduration": "1000000"}) as media:
+        if audio_languages is not None:
+            for stream in media.streams.audio:
+                meta = stream.metadata
+                code, _ = embedded_language(meta.get("language"), meta.get("title"), meta.get("handler_name"))
+                if code:
+                    audio_languages.add(code)
         for stream in media.streams.subtitles:
             meta = stream.metadata
-            name = meta.get("title", "") or meta.get("handler_name", "")
-            code = re.split("[-_]", meta.get("language", "").lower())[0]
-            lang = ALIASES.get(code)
-            if code in ("", "und"):
-                lang = ALIASES.get(re.split(r"[\s.(\[]", name.strip().casefold())[0])
+            title, handler = meta.get("title", ""), meta.get("handler_name", "")
+            lang, origin = embedded_language(meta.get("language"), title, handler)
             flags = stream.disposition
-            forced = bool(flags & (av.stream.Disposition.forced | av.stream.Disposition.comment |
-                                   av.stream.Disposition.lyrics | av.stream.Disposition.karaoke))
-            hi = bool(flags & av.stream.Disposition.hearing_impaired or
-                      re.search(r"\b(sdh|hi|cc|hearing impaired)\b", name, re.I))
+            forced, hi, commentary = embedded_flags(
+                title, handler, forced=flags & av.stream.Disposition.forced,
+                sdh=flags & av.stream.Disposition.hearing_impaired, commentary=flags & av.stream.Disposition.comment)
+            partial = bool(forced or commentary or flags & (av.stream.Disposition.lyrics | av.stream.Disposition.karaoke)
+                           or NON_DIALOGUE.search(title) or NON_DIALOGUE.search(handler))
             codec = stream.codec_context.name if stream.codec_context else "unknown"
-            tracks.append(Track(lang or "und", codec, stream.index, hi, forced or bool(NON_DIALOGUE.search(name))))
+            tracks.append(Track(lang or "und", codec, stream.index, hi, partial, forced=forced,
+                                commentary=commentary, language_source=origin))
     return tracks
 
 
@@ -105,7 +175,7 @@ class TrackCache:
         self.db.execute("CREATE TABLE IF NOT EXISTS tracks (id TEXT PRIMARY KEY, payload TEXT NOT NULL)")
 
     def get(self, video, signature):
-        key = cache_id("tracks-v1", video, signature)
+        key = cache_id("tracks-v2", video, signature)
         row = self.db.execute("SELECT payload FROM tracks WHERE id=?", (key,)).fetchone()
         if row:
             return [Track(*values) for values in json.loads(row[0])]

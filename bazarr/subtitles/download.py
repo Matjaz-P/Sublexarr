@@ -219,6 +219,45 @@ def generate_subtitles(path, languages, audio_language, sceneName, title, media_
                                     logging.debug(f"BAZARR found an embedded subtitle for "
                                                   f"{parse_language_object(language)}; skipping external providers.")
 
+                        # A profile preference cannot enable automatic billing by itself. Upgrades and
+                        # searches in the source language never spend translation quota.
+                        source_lang = settings.translator.translate_fallback_source_language
+                        may_translate = (not is_upgrade and settings.translator.translate_fallback_enabled
+                                         and lang_alpha2 != source_lang)
+                        if may_translate:
+                            translation = dict(
+                                video_path=path, from_lang=source_lang, to_lang=lang_alpha2, forced=language.forced,
+                                media_type='episode' if media_type == 'series' else 'movie',
+                                sonarr_series_id=getattr(video, 'sonarrSeriesId', None),
+                                sonarr_episode_id=getattr(video, 'sonarrEpisodeId', None),
+                                radarr_id=getattr(video, 'radarrId', None),
+                                original_format=original_format in (1, "1", "True", True), job_id=job_id)
+                        if (may_translate and profile.get('autoTranslateFirst') is True
+                                and not (downloaded_subtitles and any(downloaded_subtitles.values()))):
+                            local = _find_external_fallback_source(video, source_lang, media_type, language.forced, hi_mode)
+                            if not local:
+                                local = _find_embedded_fallback_source(video, source_lang, media_type, language.forced)
+                                if local and ((hi_mode == 'force HI' and not local.get('hi'))
+                                              or (hi_mode == 'force non-HI' and local.get('hi'))):
+                                    local = None
+                            if local:
+                                # On failure, still search for a native subtitle, but don't submit a
+                                # second translation for the same language in the fallback below.
+                                may_translate = False
+                                try:
+                                    if local.get('path'):
+                                        translated = _translate_fallback_source(
+                                            source_srt_file=local['path'], hi=bool(local.get('hi')), **translation)
+                                    else:
+                                        translated = _extract_and_translate_embedded_fallback(
+                                            subtitles_id=local['id'], hi=bool(local.get('hi')), **translation)
+                                except Exception:
+                                    logging.exception('BAZARR local translation failed, trying providers')
+                                else:
+                                    if translated:
+                                        saved_any = True
+                                        continue
+
                         if providers and not (downloaded_subtitles and any(downloaded_subtitles.values())):
                             downloaded_subtitles = download_best_subtitles(videos={video},
                                                                            languages={language},
@@ -228,24 +267,12 @@ def generate_subtitles(path, languages, audio_language, sceneName, title, media_
                                                                            use_original_format=original_format in (1, "1", "True", True),
                                                                            fallback_allowed=fallback_allowed)
 
-                        # A missing provider upgrade must never replace a subtitle with a translation.
-                        if (not is_upgrade and not (downloaded_subtitles and any(downloaded_subtitles.values())) and
-                                settings.translator.translate_fallback_enabled and
-                                lang_alpha2 != settings.translator.translate_fallback_source_language):
-                            source_lang = settings.translator.translate_fallback_source_language
+                        if may_translate and not (downloaded_subtitles and any(downloaded_subtitles.values())):
                             local_source = _find_external_fallback_source(video, source_lang, media_type,
                                                                           language.forced, hi_mode)
                             if local_source:
                                 translated_path = _translate_fallback_source(
-                                    video_path=path, source_srt_file=local_source['path'],
-                                    from_lang=source_lang, to_lang=lang_alpha2,
-                                    forced=language.forced, hi=bool(local_source['hi']),
-                                    media_type='episode' if media_type == 'series' else 'movie',
-                                    sonarr_series_id=getattr(video, 'sonarrSeriesId', None),
-                                    sonarr_episode_id=getattr(video, 'sonarrEpisodeId', None),
-                                    radarr_id=getattr(video, 'radarrId', None),
-                                    original_format=original_format in (1, "1", "True", True),
-                                    job_id=job_id)
+                                    source_srt_file=local_source['path'], hi=bool(local_source['hi']), **translation)
                                 saved_any = saved_any or bool(translated_path)
                                 continue
                             downloaded_subtitles = providers and download_best_subtitles(
@@ -268,18 +295,7 @@ def generate_subtitles(path, languages, audio_language, sceneName, title, media_
                                 if embedded_source:
                                     try:
                                         translated_path = _extract_and_translate_embedded_fallback(
-                                            subtitles_id=embedded_source['id'],
-                                            video_path=path,
-                                            from_lang=settings.translator.translate_fallback_source_language,
-                                            to_lang=alpha2_from_alpha3(language.alpha3),
-                                            forced=language.forced,
-                                            hi=language.hi,
-                                            media_type='episode' if media_type == 'series' else 'movie',
-                                            sonarr_series_id=getattr(video, 'sonarrSeriesId', None),
-                                            sonarr_episode_id=getattr(video, 'sonarrEpisodeId', None),
-                                            radarr_id=getattr(video, 'radarrId', None),
-                                            original_format=original_format in (1, "1", "True", True),
-                                            job_id=job_id)
+                                            subtitles_id=embedded_source['id'], hi=language.hi, **translation)
                                         if translated_path:
                                             saved_any = True
                                             logging.info(f'BAZARR translating embedded fallback subtitle '
@@ -340,25 +356,10 @@ def generate_subtitles(path, languages, audio_language, sceneName, title, media_
                                     _remove_superseded_subtitle(previous_subtitles_to_delete, replacements,
                                                                 subtitle_formats)
                             for subtitle in saved_subtitles:
-                                if (not is_upgrade and settings.translator.translate_fallback_enabled and
-                                        lang_alpha2 != settings.translator.translate_fallback_source_language and
-                                        alpha2_from_alpha3(subtitle.language.alpha3) ==
-                                        settings.translator.translate_fallback_source_language):
+                                if may_translate and alpha2_from_alpha3(subtitle.language.alpha3) == source_lang:
                                     try:
-                                        fallback_source = subtitle.storage_path
-                                        _translate_fallback_source(
-                                            video_path=path,
-                                            source_srt_file=fallback_source,
-                                            from_lang=settings.translator.translate_fallback_source_language,
-                                            to_lang=alpha2_from_alpha3(language.alpha3),
-                                            forced=language.forced,
-                                            hi=language.hi,
-                                            media_type='episode' if media_type == 'series' else 'movie',
-                                            sonarr_series_id=getattr(video, 'sonarrSeriesId', None),
-                                            sonarr_episode_id=getattr(video, 'sonarrEpisodeId', None),
-                                            radarr_id=getattr(video, 'radarrId', None),
-                                            original_format=original_format in (1, "1", "True", True),
-                                            job_id=job_id)
+                                        _translate_fallback_source(source_srt_file=subtitle.storage_path,
+                                                                   hi=language.hi, **translation)
                                     except Exception:
                                         logging.exception('BAZARR failed translating fallback subtitle; '
                                                           'keeping downloaded source subtitle')

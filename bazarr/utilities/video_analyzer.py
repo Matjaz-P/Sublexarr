@@ -7,6 +7,7 @@ from typing import Literal, TypedDict, cast
 from app.config import settings
 from app.database import TableEpisodes, TableMovies, database, update, select, get_subtitles
 from languages.custom_lang import Alpha3LanguageInfo, CustomLanguage, DetectedLanguage, LanguageInfo
+from desktop.library import embedded_flags, embedded_language
 from languages.get_languages import language_from_alpha3, alpha3_from_alpha2
 from utilities.path_mappings import path_mappings
 
@@ -14,9 +15,12 @@ from knowit.api import know, KnowitException
 
 
 class MediaTrack(DetectedLanguage, total=False):
+    handler_name: str
+    commentary: bool
     id: int | str
     forced: bool
     hearing_impaired: bool
+    closed_caption: bool
     format: str
     codec: str | list[str]
 
@@ -90,8 +94,16 @@ def _handle_alpha3(detected_language: DetectedLanguage) -> str | None:
     language = detected_language.get("language")
     if isinstance(language, Alpha3LanguageInfo):
         alpha3 = language.alpha3
-    elif isinstance(language, str) and language_from_alpha3(language) is not None:
-        alpha3 = language
+    elif isinstance(language, str):
+        tag = language.strip().lower().replace('_', '-')
+        region = {'pt-br': 'pob', 'es-mx': 'spl', 'es-419': 'spl', 'zh-tw': 'zht', 'zh-hant': 'zht'}
+        if tag in region:
+            return region[tag]
+        if len(tag) == 3 and language_from_alpha3(tag) is not None:
+            alpha3 = tag
+        else:
+            code, _ = embedded_language(tag)
+            alpha3 = alpha3_from_alpha2(code) if code else None
     else:
         alpha3 = None
     custom = CustomLanguage.from_value(alpha3, "official_alpha3")
@@ -108,6 +120,33 @@ def _handle_alpha3(detected_language: DetectedLanguage) -> str | None:
         return custom.alpha3
 
     return alpha3
+
+
+def _subtitle_language(track: MediaTrack) -> str | None:
+    """Prefer the stream language. MP4 often has only a language in handler_name."""
+    language = _handle_alpha3(track)
+    if language and language != 'und':
+        return language
+    code, _ = embedded_language(None, track.get("name"), track.get("handler_name"))
+    return alpha3_from_alpha2(code) if code else None
+
+
+def _subtitle_flags(track: MediaTrack) -> tuple[bool, bool, bool]:
+    return embedded_flags(track.get("name"), track.get("handler_name"), forced=track.get("forced", False),
+                          sdh=track.get("hearing_impaired", False) or track.get("closed_caption", False),
+                          commentary=track.get("commentary", False))
+
+
+def ignored_subtitle_codec(codec: str) -> str | None:
+    """Match both the indexer's format names and PyAV's codec names."""
+    name = codec.lower()
+    if settings.general.ignore_pgs_subs and name in ('pgs', 'pgssub', 'hdmv_pgs_subtitle'):
+        return 'PGS'
+    if settings.general.ignore_vobsub_subs and name in ('vobsub', 'dvdsub', 'dvd_subtitle'):
+        return 'VobSub'
+    if settings.general.ignore_ass_subs and name == 'ass':
+        return 'ASS'
+    return None
 
 
 def embedded_subs_reader(file: str, file_size: int, episode_file_id: int | None = None,
@@ -155,26 +194,17 @@ def embedded_subs_reader(file: str, file_size: int, episode_file_id: int | None 
         for detected_language in data[cache_provider].get("subtitle", []):
             # Avoid commentary subtitles
             track_id = detected_language.get("id")
-            name = detected_language.get("name", "").lower()
-            if "commentary" in name:
-                logging.debug(f"Ignoring commentary subtitle: {name}")
+            forced, hearing_impaired, commentary = _subtitle_flags(detected_language)
+            if commentary:
+                logging.debug("Ignoring commentary subtitle stream %s", track_id)
                 continue
 
-            if "language" not in detected_language:
-                language = None
-            else:
-                language = _handle_alpha3(detected_language)
-
-            if not language and und_default_language:
-                logging.debug(f"Undefined language embedded subtitles track treated as {language}")
-                language = und_default_language
+            language = _subtitle_language(detected_language) or und_default_language
 
             if not language:
                 continue
 
-            forced = detected_language.get("forced", False)
-            hearing_impaired = detected_language.get("hearing_impaired", False)
-            codec = detected_language.get("format")  # or None
+            codec = detected_language.get("format") or "Unknown"
             subtitles_list.append([track_id, language, forced, hearing_impaired, codec])
 
     return subtitles_list
@@ -343,19 +373,11 @@ def subtitles_sync_references(subtitles_path: str, sonarr_episode_id: int | None
                     track_id += 1
                     continue
 
-                name = detected_language.get("name", "").replace("(", "").replace(")", "")
-
-                if "language" not in detected_language:
-                    language = 'Undefined'
-                else:
-                    alpha3 = _handle_alpha3(detected_language)
-                    if alpha3 is None:
-                        track_id += 1
-                        continue
-                    language = language_from_alpha3(alpha3)
-
-                forced = detected_language.get("forced", False)
-                hearing_impaired = detected_language.get("hearing_impaired", False)
+                name = (detected_language.get("name") or detected_language.get("handler_name") or "")
+                name = name.replace("(", "").replace(")", "")
+                alpha3 = _subtitle_language(detected_language)
+                language = language_from_alpha3(alpha3) if alpha3 else 'Undefined'
+                forced, hearing_impaired, _ = _subtitle_flags(detected_language)
 
                 references_dict['embedded_subtitles_tracks'].append(
                     {'stream': f's:{track_id}', 'name': name, 'language': language,  'forced': forced,

@@ -263,6 +263,8 @@ class TableLanguagesProfiles(Base):
     profileId = mapped_column(Integer, primary_key=True)
     cutoff = mapped_column(Integer)
     originalFormat = mapped_column(Integer)
+    preferTranslation = mapped_column(Boolean, nullable=False, default=False, server_default=text('false'))
+    autoTranslateFirst = mapped_column(Boolean, nullable=False, default=False, server_default=text('false'))
     items = mapped_column(Text, nullable=False)
     name = mapped_column(Text, nullable=False)
     mustContain = mapped_column(Text)
@@ -545,6 +547,8 @@ def update_profile_id_list():
                    TableLanguagesProfiles.mustContain,
                    TableLanguagesProfiles.mustNotContain,
                    TableLanguagesProfiles.originalFormat,
+                   TableLanguagesProfiles.preferTranslation,
+                   TableLanguagesProfiles.autoTranslateFirst,
                    TableLanguagesProfiles.tag,
                    TableLanguagesProfiles.profileType)).all():
         items, groups = parse_profile_items(x.profileType, x.items)
@@ -557,6 +561,8 @@ def update_profile_id_list():
             'mustContain': ast.literal_eval(x.mustContain) if x.mustContain else [],
             'mustNotContain': ast.literal_eval(x.mustNotContain) if x.mustNotContain else [],
             'originalFormat': x.originalFormat,
+            'preferTranslation': x.preferTranslation,
+            'autoTranslateFirst': x.autoTranslateFirst,
             'tag': x.tag,
         }
         if groups is not None:

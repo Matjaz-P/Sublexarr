@@ -352,3 +352,49 @@ def test_generate_subtitles_saves_same_language_provider_subtitle_without_transl
     ctx.translate.assert_not_called()
     ctx.process.assert_called_once()
     assert ctx.process.call_args.kwargs["subtitle"] is subtitle
+
+
+def _translation_first(mocker):
+    ctx = _fallback_search(mocker)
+    mocker.patch('subtitles.download.get_profiles_list', return_value={'items': [], 'autoTranslateFirst': True})
+    ctx.download.return_value = {ctx.video: []}
+    ctx.find_source.return_value = {'id': 19, 'hi': False}
+    return ctx
+
+
+def test_translation_first_uses_local_embedded_track_before_providers(mocker):
+    ctx = _translation_first(mocker)
+    _run_fallback_search()
+    ctx.extract.assert_called_once()
+    assert ctx.extract.call_args.kwargs['subtitles_id'] == 19
+    assert ctx.extract.call_args.kwargs['to_lang'] == 'fr'
+    ctx.download.assert_not_called()
+
+
+def test_translation_first_uses_local_file_before_embedded_or_providers(mocker):
+    ctx = _translation_first(mocker)
+    mocker.patch('subtitles.download._find_external_fallback_source', return_value={'path': '/movie.en.srt'})
+    _run_fallback_search()
+    ctx.translate.assert_called_once()
+    assert ctx.translate.call_args.kwargs['source_srt_file'] == '/movie.en.srt'
+    ctx.extract.assert_not_called()
+    ctx.download.assert_not_called()
+
+
+def test_translation_first_never_enables_automatic_translation_or_translates_upgrades(mocker):
+    ctx = _translation_first(mocker)
+    _run_fallback_search(is_upgrade=True)
+    ctx.settings.translator.translate_fallback_enabled = False
+    _run_fallback_search()
+    ctx.extract.assert_not_called()
+    ctx.translate.assert_not_called()
+    assert ctx.download.call_count == 2
+
+
+def test_translation_first_failure_still_searches_but_does_not_retry_translation(mocker):
+    ctx = _translation_first(mocker)
+    ctx.extract.return_value = None
+    _run_fallback_search()
+    ctx.extract.assert_called_once()
+    ctx.translate.assert_not_called()
+    ctx.download.assert_called_once()

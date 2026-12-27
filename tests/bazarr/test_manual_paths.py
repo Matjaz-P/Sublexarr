@@ -269,3 +269,24 @@ def test_get_video_skips_scene_name_refinement_for_none(monkeypatch):
 
     assert subtitle_utils.get_video("/media/movie.mkv", "Movie", None) is video
     assert [call[0] for call in calls] == ["/media/movie.mkv"]
+
+
+@pytest.mark.parametrize('profile_id', [None, 44])
+def test_one_off_request_searches_only_chosen_language_and_preserves_profile(language_dictionary, monkeypatch, profile_id):
+    profile = {'items': [{'language': 'en', 'forced': 'False', 'hi': 'False'}]}
+    monkeypatch.setattr(subtitle_pool, '_update_pool', _no_op)
+    monkeypatch.setattr(manual, '_get_pool', _empty_message_result)
+    monkeypatch.setattr(manual, '_set_forced_providers', _no_op)
+    monkeypatch.setattr(manual, 'get_profiles_list', lambda **kwargs: profile)
+    monkeypatch.setattr(manual, 'get_video', lambda *args, **kwargs: 'video')
+    captured = []
+    monkeypatch.setattr(manual, 'list_all_subtitles',
+                        lambda videos, languages, pool: captured.extend(languages) or {'video': []})
+    monkeypatch.setattr(manual.subliminal.region.backend, 'sync', _no_op)
+    assert manual.manual_search('/movie.mkv', profile_id, ['provider'], None, 'Movie', 'movie', language='fr') == []
+    assert {lang.alpha3 for lang in captured} == {'fra'}
+    assert {(lang.hi, lang.forced) for lang in captured} == {(True, False), (False, True), (True, True), (False, False)}
+    assert profile['items'][0]['language'] == 'en'
+    for invalid in ('en-extra', '', 'xy'):
+        with pytest.raises(ValueError):
+            manual.search_language(invalid)
