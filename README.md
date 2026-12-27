@@ -1,0 +1,2 @@
+# Subtitlarr
+Subtitle management software 
