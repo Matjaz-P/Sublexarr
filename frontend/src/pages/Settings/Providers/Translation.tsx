@@ -1,7 +1,11 @@
 import { FunctionComponent } from "react";
-import { Button } from "@mantine/core";
+import { Link } from "react-router";
+import { Anchor, Button } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import { useOpenAICompatibleTranslatorTestMutation } from "@/apis/hooks";
+import {
+  useLanguages,
+  useOpenAICompatibleTranslatorTestMutation,
+} from "@/apis/hooks";
 import {
   Check,
   Chips,
@@ -87,27 +91,36 @@ const TranslatorTestButton: FunctionComponent = () => {
 };
 
 const SettingsProvidersTranslationView: FunctionComponent = () => {
+  const { data = [] } = useLanguages();
+  const options = data.map(({ code2, name }) => ({
+    label: name,
+    value: code2,
+  }));
+  const targets = data
+    .filter((l) => l.enabled)
+    .map(({ code2, name }) => ({ label: name, value: code2 }));
   return (
     <Layout name="Providers">
       <Section header="Translating">
-        <Slider
-          label="Score for Translated Episode and Movie Subtitles"
-          settingKey="settings-translator-default_score"
-        ></Slider>
         <Selector
           label="Translator"
           options={translatorOption}
           placeholder="Default translator"
           settingKey="settings-translator-translator_type"
         ></Selector>
-        <Text
-          label="Preferred translation language (ISO 639-1)"
+        <Selector
+          searchable
+          label="Translate to"
+          options={targets}
+          allowDeselect={false}
+          placeholder="Choose an enabled language"
           settingKey="settings-translator-preferred_target"
-          placeholder="sl"
         />
         <Message>
-          The Translate dialog preselects this language if enabled under
-          Settings → Languages. Use sl for Slovenian.
+          You can change this for each translation.{" "}
+          <Anchor component={Link} to="/settings/languages/general" size="sm">
+            Manage languages
+          </Anchor>
         </Message>
         <CollapseBox
           settingKey="settings-translator-translator_type"
@@ -117,18 +130,6 @@ const SettingsProvidersTranslationView: FunctionComponent = () => {
             label="Gemini model"
             settingKey="settings-translator-gemini_model"
           />
-          <Number
-            label="Gemini batch size"
-            settingKey="settings-translator-gemini_batch_size"
-            min={1}
-          />
-          <Message>
-            Number of subtitle lines sent in each Gemini request. Higher values
-            reduce the number of API calls and can speed up translation, but may
-            increase timeout or response-size errors. Start with 300 (default),
-            then lower it if requests fail or raise it gradually if your model
-            handles larger batches reliably.
-          </Message>
           <Chips
             label="Gemini API keys"
             settingKey="settings-translator-gemini_keys"
@@ -148,8 +149,9 @@ const SettingsProvidersTranslationView: FunctionComponent = () => {
             >
               Google AI Studio
             </a>
-            . Quotas depend on your project and model. Retry an interrupted
-            translation with the same model to reuse completed batches.
+            . Press Enter after pasting. Translation sends subtitle text and
+            available title details to Google. Each request counts towards your
+            quota.
           </Message>
         </CollapseBox>
         {[
@@ -188,16 +190,6 @@ const SettingsProvidersTranslationView: FunctionComponent = () => {
             Optional API key for authentication. Leave empty if your Lingarr
             instance doesn't require authentication.
           </Message>
-          <Number
-            label="Request timeout (seconds)"
-            settingKey="settings-translator-lingarr_timeout"
-            min={1}
-          />
-          <Message>
-            Maximum time Sublexarr waits for Lingarr to translate a whole
-            subtitle file. Increase it for slow models; the default is 1920 (32
-            minutes).
-          </Message>
         </CollapseBox>
         <CollapseBox
           settingKey="settings-translator-translator_type"
@@ -212,23 +204,6 @@ const SettingsProvidersTranslationView: FunctionComponent = () => {
           <Password
             label="API key (optional)"
             settingKey="settings-translator-openai_api_key"
-          />
-        </CollapseBox>
-        <CollapseBox
-          settingKey="settings-translator-translator_type"
-          on={(val) =>
-            val === "openai_compatible" || val === "openai" || val === "claude"
-          }
-        >
-          <Number
-            label="Batch size"
-            settingKey="settings-translator-openai_batch_size"
-            min={1}
-          />
-          <Number
-            label="Request timeout (seconds)"
-            settingKey="settings-translator-openai_timeout"
-            min={1}
           />
         </CollapseBox>
         <CollapseBox
@@ -250,8 +225,11 @@ const SettingsProvidersTranslationView: FunctionComponent = () => {
           settingKey="settings-translator-translate_fallback_enabled"
           on={(val) => val === true}
         >
-          <Text
-            label="Fallback source language (ISO 639-1)"
+          <Selector
+            label="Translate from"
+            searchable
+            options={options}
+            allowDeselect={false}
             settingKey="settings-translator-translate_fallback_source_language"
           />
           <Message>
@@ -259,6 +237,63 @@ const SettingsProvidersTranslationView: FunctionComponent = () => {
             external subtitle, then tries to download one or extract an embedded
             track. Each translation uses your selected service and its quota.
           </Message>
+        </CollapseBox>
+      </Section>
+      <Section
+        header="Advanced translation"
+        collapsible
+        defaultCollapsed
+        summary="Scores, request limits and credits"
+      >
+        <Slider
+          label="Score for Translated Episode and Movie Subtitles"
+          settingKey="settings-translator-default_score"
+        ></Slider>
+        <CollapseBox
+          settingKey="settings-translator-translator_type"
+          on={(val) => val === "gemini"}
+        >
+          <Number
+            label="Gemini batch size"
+            settingKey="settings-translator-gemini_batch_size"
+            min={1}
+          />
+          <Message>
+            Number of cues per request. Start at 300 and reduce it if responses
+            are cut short.
+          </Message>
+        </CollapseBox>
+        <CollapseBox
+          settingKey="settings-translator-translator_type"
+          on={(val) => val === "lingarr"}
+        >
+          <Number
+            label="Request timeout (seconds)"
+            settingKey="settings-translator-lingarr_timeout"
+            min={1}
+          />
+          <Message>
+            Maximum time Sublexarr waits for Lingarr to translate a whole
+            subtitle file. Increase it for slow models; the default is 1920 (32
+            minutes).
+          </Message>
+        </CollapseBox>
+        <CollapseBox
+          settingKey="settings-translator-translator_type"
+          on={(val) =>
+            val === "openai_compatible" || val === "openai" || val === "claude"
+          }
+        >
+          <Number
+            label="Batch size"
+            settingKey="settings-translator-openai_batch_size"
+            min={1}
+          />
+          <Number
+            label="Request timeout (seconds)"
+            settingKey="settings-translator-openai_timeout"
+            min={1}
+          />
         </CollapseBox>
         <Check
           label="Add translation info at the beginning"

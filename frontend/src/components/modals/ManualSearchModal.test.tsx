@@ -123,4 +123,60 @@ describe("ManualSearchModal", () => {
 
     expect(screen.getByText("Search Again")).toBeInTheDocument();
   });
+
+  it("filters forced results locally and keeps match information available", async () => {
+    const forced = {
+      ...searchResult,
+      forced: "True",
+      provider: "Second",
+    } as SearchResultType;
+    const results = createMockQuery([searchResult, forced]);
+    const query = vitest.fn().mockReturnValue(results);
+    const download = vitest.fn();
+    customRender(
+      <MovieSearchModal
+        context={{} as never}
+        id="test"
+        innerProps={{ item, query, download }}
+      />,
+    );
+    expect(results.refetch).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(query).toHaveBeenCalledWith(item.radarrId);
+    expect(screen.queryByText("uploader1")).not.toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("combobox", { name: "Filter by subtitle type" }),
+    );
+    await userEvent.click(
+      screen.getByRole("option", { name: "Forced", hidden: true }),
+    );
+    expect(screen.getByText("1 of 2 results")).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("switch", { name: "Show match details" }),
+    );
+    expect(screen.getByText("uploader1")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Download" }));
+    expect(download).toHaveBeenCalledWith(item, forced);
+    expect(results.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a failed download available for another attempt", async () => {
+    const query = vitest.fn().mockReturnValue(createMockQuery([searchResult]));
+    const download = vitest.fn().mockRejectedValueOnce(new Error("offline"));
+    customRender(
+      <MovieSearchModal
+        context={{} as never}
+        id="test"
+        innerProps={{ item, query, download }}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Search" }));
+    await userEvent.click(screen.getByRole("button", { name: "Download" }));
+    expect(await screen.findByText(/Download failed/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download" })).toBeEnabled();
+    await userEvent.click(screen.getByRole("button", { name: "Download" }));
+    expect(
+      await screen.findByRole("button", { name: "Downloaded" }),
+    ).toBeDisabled();
+  });
 });

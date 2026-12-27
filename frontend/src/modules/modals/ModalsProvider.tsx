@@ -5,7 +5,7 @@ import {
   ModalsProvider as MantineModalsProvider,
   ModalsProviderProps as MantineModalsProviderProps,
 } from "@mantine/modals";
-import { ModalComponent, StaticModals } from "./WithModal";
+import { modalRegistry } from "./WithModal";
 
 const ModalsProvider: FunctionComponent<PropsWithChildren> = ({ children }) => {
   const isMobile = useMediaQuery(`(max-width: ${em(750)})`);
@@ -20,17 +20,8 @@ const ModalsProvider: FunctionComponent<PropsWithChildren> = ({ children }) => {
     [isMobile],
   );
 
-  const modals = useMemo(
-    () =>
-      StaticModals.reduce<Record<string, ModalComponent>>((prev, curr) => {
-        prev[curr.modalKey] = curr;
-        return prev;
-      }, {}),
-    [],
-  );
-
   return (
-    <MantineModalsProvider modalProps={modalProps} modals={modals}>
+    <MantineModalsProvider modalProps={modalProps} modals={modalRegistry}>
       {children}
     </MantineModalsProvider>
   );

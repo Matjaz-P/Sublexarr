@@ -36,6 +36,7 @@ The web app imports movie and series metadata through Radarr and Sonarr. For a q
 
 ## Documentation
 
+- [Standalone Windows organizer, English-to-Slovenian Gemini translation and local OCR](desktop/README.md)
 - [Docker Compose, storage and upgrades](DOCKER.md)
 - [Translation, OCR, standalone tests and Windows setup](AI-SUBTITLES.md)
 - [Development and release process](CONTRIBUTING.md)

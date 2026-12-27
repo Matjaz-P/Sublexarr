@@ -58,6 +58,20 @@ describe("Settings routes", () => {
     vi.clearAllMocks();
   });
 
+  it("keeps the active router when the number of wanted subtitles changes", () => {
+    mockedUseBadges.mockReturnValue({ data: { movies: 3 } } as ReturnType<
+      typeof useBadges
+    >);
+    mockedUseEnabledStatus.mockReturnValue({ sonarr: true, radarr: true });
+    const render = rawRender(<Router />);
+    const before = mockedCreateBrowserRouter.mock.calls.length;
+    mockedUseBadges.mockReturnValue({ data: { movies: 4 } } as ReturnType<
+      typeof useBadges
+    >);
+    render.rerender(<Router />);
+    expect(mockedCreateBrowserRouter).toHaveBeenCalledTimes(before);
+  });
+
   it.each([
     ["sonarr", "/settings/library/sonarr"],
     ["radarr", "/settings/library/radarr"],
