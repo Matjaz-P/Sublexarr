@@ -72,64 +72,65 @@ describe("Settings routes", () => {
     expect(mockedCreateBrowserRouter).toHaveBeenCalledTimes(before);
   });
 
-  it.each([
-    ["sonarr", "/settings/library/sonarr"],
-    ["radarr", "/settings/library/radarr"],
-    ["plex", "/settings/integrations/plex"],
-    ["jellyfin", "/settings/integrations/jellyfin"],
-  ])("redirects the legacy %s URL", (path, target) => {
-    const route = getSettingsRoutes().find((item) => item.path === path);
-
-    expect(route?.hidden).toBe(true);
-    expect(route && getRedirectTarget(route)).toBe(target);
-  });
-
-  it("redirects integration and grouped settings indexes to their first tabs", () => {
+  it("offers the six categories and redirects their indexes to a usable first page", () => {
     const routes = getSettingsRoutes();
-
-    for (const [path, target] of [
-      ["library", "sonarr"],
-      ["integrations", "plex"],
-      ["languages", "general"],
-      ["providers", "subtitles"],
-      ["subtitles", "files"],
-      ["application", "general"],
-    ]) {
+    expect(
+      routes.filter((r) => r.name && !r.hidden).map((r) => r.name),
+    ).toEqual([
+      "Overview",
+      "Library",
+      "Subtitles",
+      "Providers",
+      "AI Integration",
+      "Automation",
+      "System",
+    ]);
+    for (const [path, target] of Object.entries({
+      library: "sonarr",
+      subtitles: "languages",
+      providers: "subtitles",
+      ai: "provider",
+      automation: "search",
+      system: "general",
+    })) {
       const group = routes.find((route) => route.path === path);
       const index = group?.children?.find((route) => route.index);
       expect(index && getRedirectTarget(index)).toBe(target);
+      expect(group?.children?.some((child) => child.path === target)).toBe(
+        true,
+      );
     }
   });
 
-  it.each([
-    ["sonarr", "/settings/library/sonarr"],
-    ["radarr", "/settings/library/radarr"],
-  ])("redirects the legacy integrations/%s URL", (path, target) => {
-    const integrations = getSettingsRoutes().find(
-      (item) => item.path === "integrations",
+  it("retains former settings URLs without duplicating sidebar or search entries", () => {
+    const routes = getSettingsRoutes();
+    const aliases = routes.filter((route) => route.hidden && !route.name);
+    const targets = Object.fromEntries(
+      aliases.map((route) => [route.path, getRedirectTarget(route)]),
     );
-    const route = (
-      integrations?.children as CustomRouteObject[] | undefined
-    )?.find((item) => item.path === path);
-
-    expect(route?.hidden).toBe(true);
-    expect(route?.name).toBeUndefined();
-    expect(route && getRedirectTarget(route)).toBe(target);
-  });
-
-  it.each([
-    ["general", "/settings/subtitles/files"],
-    ["translation", "/settings/providers/translation"],
-  ])("redirects the legacy subtitles/%s URL", (path, target) => {
-    const subtitles = getSettingsRoutes().find(
-      (item) => item.path === "subtitles",
-    );
-    const route = (
-      subtitles?.children as CustomRouteObject[] | undefined
-    )?.find((item) => item.path === path);
-
-    expect(route?.hidden).toBe(true);
-    expect(route?.name).toBeUndefined();
-    expect(route && getRedirectTarget(route)).toBe(target);
+    expect(targets).toMatchObject({
+      sonarr: "/settings/library/sonarr",
+      radarr: "/settings/library/radarr",
+      plex: "/settings/library/plex",
+      jellyfin: "/settings/library/jellyfin",
+      "integrations/sonarr": "/settings/library/sonarr",
+      "integrations/radarr": "/settings/library/radarr",
+      "subtitles/general": "/settings/subtitles/files",
+      "subtitles/translation": "/settings/ai/provider",
+      "providers/translation": "/settings/ai/provider",
+      "languages/profiles": "/settings/subtitles/profiles",
+      "application/general": "/settings/system/general",
+      "application/scheduler": "/settings/automation/scheduler",
+      notifications: "/settings/automation/notifications",
+    });
+    for (const to of Object.values(targets)) {
+      const [, , category, section] = String(to).split("/");
+      expect(
+        routes
+          .find((r) => r.path === category)
+          ?.children?.some((child) => child.path === section),
+        String(to),
+      ).toBe(true);
+    }
   });
 });

@@ -113,7 +113,8 @@ def recognize(video_path, track_id, language, local_data, check, progress):
     except RuntimeError as error:
         raise RuntimeError(f"Install Tesseract language data for {language} in {local_data}") from error
 
-    with engine, av.open(video_path, options={"protocol_whitelist": "file"}) as media:
+    protocols = "none" if hasattr(video_path, "read") else "file"
+    with engine, av.open(video_path, options={"protocol_whitelist": protocols}) as media:
         track = next((s for s in media.streams.subtitles if s.index == track_id), None)
         if track is None or track.codec_context.name not in {"pgssub", "dvdsub", "dvbsub", *BITMAP_CODECS}:
             raise ValueError("Selected stream is not a supported bitmap subtitle track")

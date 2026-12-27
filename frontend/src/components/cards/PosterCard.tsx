@@ -1,4 +1,4 @@
-import { FunctionComponent, ReactNode, useState } from "react";
+import { FunctionComponent, ReactNode, useId, useState } from "react";
 import { Link } from "react-router";
 import { Box, Checkbox, Image, Text, UnstyledButton } from "@mantine/core";
 import { faImage } from "@fortawesome/free-solid-svg-icons";
@@ -16,52 +16,80 @@ export interface PosterCardProps {
   title: string;
   year?: string;
   poster?: string | null;
+  fanart?: string | null;
   to: string;
   // Top-left corner, e.g. status icons
   header?: ReactNode;
   // Top-right corner, revealed on hover (always visible on touch devices)
   actions?: ReactNode;
   selection?: PosterCardSelection;
-  // Bottom overlay content rendered below the title, e.g. progress or badges
+  // Subtitle status along the lower edge of the artwork
   children?: ReactNode;
 }
+
+const Artwork = ({
+  title,
+  poster,
+  fanart,
+}: Pick<PosterCardProps, "title" | "poster" | "fanart">) => {
+  const [src, setSrc] = useState(poster || fanart);
+
+  if (!src) {
+    return (
+      <Box className={styles.placeholder}>
+        <FontAwesomeIcon icon={faImage} size="2x" />
+      </Box>
+    );
+  }
+
+  return (
+    <Image
+      alt={title}
+      src={src}
+      loading="lazy"
+      decoding="async"
+      onError={() => setSrc(src === fanart ? null : fanart)}
+    />
+  );
+};
 
 const PosterCard: FunctionComponent<PosterCardProps> = ({
   title,
   year,
   poster,
+  fanart,
   to,
   header,
   actions,
   selection,
   children,
 }) => {
-  const [loadFailed, setLoadFailed] = useState(false);
-
-  const showPlaceholder = !poster || loadFailed;
-
+  const statusId = useId();
   const content = (
     <>
-      {showPlaceholder ? (
-        <Box className={styles.placeholder}>
-          <FontAwesomeIcon icon={faImage} size="2x"></FontAwesomeIcon>
-        </Box>
-      ) : (
-        <Image
-          src={poster}
-          alt={title}
-          fit="cover"
-          loading="lazy"
-          onError={() => setLoadFailed(true)}
-        ></Image>
-      )}
-      {header && <Box className={styles.header}>{header}</Box>}
-      <Box className={styles.overlay}>
-        <Text className={styles.title} lineClamp={2}>
+      <Box className={styles.artwork}>
+        <Artwork
+          key={JSON.stringify([poster, fanart])}
+          title={title}
+          poster={poster}
+          fanart={fanart}
+        />
+        {header && <Box className={styles.header}>{header}</Box>}
+        {children && (
+          <Box id={statusId} className={styles.status}>
+            {children}
+          </Box>
+        )}
+      </Box>
+      <Box className={styles.caption}>
+        <Text className={styles.title} truncate title={title}>
           {title}
         </Text>
-        {year && <Text className={styles.year}>{year}</Text>}
-        {children}
+        {year && (
+          <Text size="xs" c="dimmed">
+            {year}
+          </Text>
+        )}
       </Box>
     </>
   );
@@ -76,7 +104,9 @@ const PosterCard: FunctionComponent<PosterCardProps> = ({
     >
       {selection ? (
         <UnstyledButton
+          data-onboarding="media-checkbox"
           aria-pressed={selection.checked}
+          aria-describedby={children ? statusId : undefined}
           aria-label={`Select ${title}`}
           className={styles.link}
           onClick={selection.onChange}
@@ -84,7 +114,12 @@ const PosterCard: FunctionComponent<PosterCardProps> = ({
           {content}
         </UnstyledButton>
       ) : (
-        <Link to={to} className={styles.link} aria-label={title}>
+        <Link
+          to={to}
+          className={styles.link}
+          aria-label={title}
+          aria-describedby={children ? statusId : undefined}
+        >
           {content}
         </Link>
       )}

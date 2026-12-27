@@ -12,6 +12,8 @@ export interface ProfileDraft {
   mustContain: string[];
   mustNotContain: string[];
   originalFormat: boolean;
+  preferTranslation?: boolean;
+  autoTranslateFirst?: boolean;
   groups: Language.EnhancedGroup[];
 }
 
@@ -30,6 +32,8 @@ export const toProfileDraft = (profile: Language.Profile): ProfileDraft => {
     mustContain: cloneDeep(profile.mustContain),
     mustNotContain: cloneDeep(profile.mustNotContain),
     originalFormat: profile.originalFormat ?? false,
+    preferTranslation: profile.preferTranslation,
+    autoTranslateFirst: profile.autoTranslateFirst,
     groups,
   };
 };
@@ -43,6 +47,8 @@ export const draftToProfile = (draft: ProfileDraft): Language.Profile => {
     mustContain: draft.mustContain,
     mustNotContain: draft.mustNotContain,
     originalFormat: draft.originalFormat,
+    preferTranslation: draft.preferTranslation,
+    autoTranslateFirst: draft.autoTranslateFirst,
   };
 
   if (draft.profileType === "enhanced") {

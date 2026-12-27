@@ -124,6 +124,16 @@ const ProfilesList: FunctionComponent<ProfilesListProps> = ({
                         Enhanced
                       </Badge>
                     )}
+                    {profile.preferTranslation && (
+                      <Badge size="xs" variant="light">
+                        Translation first
+                      </Badge>
+                    )}
+                    {profile.autoTranslateFirst && (
+                      <Badge size="xs" color="orange" variant="light">
+                        Automatic translation first
+                      </Badge>
+                    )}
                     {profile.tag && (
                       <Badge size="xs" variant="light" color="secondary">
                         {profile.tag}

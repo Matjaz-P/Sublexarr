@@ -1,9 +1,12 @@
 import { FunctionComponent, useState } from "react";
-import { Group as MantineGroup } from "@mantine/core";
+import { Link } from "react-router";
+import { Anchor, Group as MantineGroup } from "@mantine/core";
 import { useClipboard } from "@mantine/hooks";
 import {
   faCheck,
   faClipboard,
+  faEye,
+  faEyeSlash,
   faSync,
 } from "@fortawesome/free-solid-svg-icons";
 import { range } from "lodash";
@@ -21,6 +24,7 @@ import {
   Selector,
   Text,
 } from "@/pages/Settings/components";
+import { Advanced } from "@/pages/Settings/components/Advanced";
 import { toggleState } from "@/utilities";
 import ExternalWebhookSelector from "./ExternalWebhookSelector";
 import { proxyOptions, securityOptions } from "./options";
@@ -37,13 +41,21 @@ const generateApiKey = () => {
 
 const SettingsGeneralView: FunctionComponent = () => {
   const { data: status } = useSystemStatus();
+  const [showKey, setShowKey] = useState(false);
   const [copied, setCopy] = useState(false);
 
   const clipboard = useClipboard();
 
   return (
     <Layout name="General">
-      <Section header="Host">
+      <Section header="Application">
+        <Text
+          label="Instance Name"
+          settingKey="settings-general-instance_name"
+        />
+        <Message>Shown in your browser tab.</Message>
+      </Section>
+      <Section advanced header="Host">
         <Text
           label="Address"
           placeholder="*"
@@ -81,11 +93,6 @@ const SettingsGeneralView: FunctionComponent = () => {
           }}
         ></Text>
         <Message>Reverse proxy support</Message>
-        <Text
-          label="Instance Name"
-          settingKey="settings-general-instance_name"
-        ></Text>
-        <Message>Have a custom instance name as browser's tab title</Message>
         <Text label="Hostname" settingKey="settings-general-hostname"></Text>
         <Message>
           Hostname or IP address to access Sublexarr (ie:
@@ -110,16 +117,18 @@ const SettingsGeneralView: FunctionComponent = () => {
             label="Password"
             settingKey="settings-auth-password"
           ></Password>
-          <Check
-            label="Allow iframe embedding"
-            settingKey="settings-auth-allow_iframe_embedding"
-          ></Check>
-          <Message>
-            Keep the login working when Sublexarr is embedded in another site
-            (e.g. Home Assistant, Organizr). Only takes effect over HTTPS. Leave
-            disabled unless needed: it weakens protection against cross-site
-            request forgery.
-          </Message>
+          <Advanced>
+            <Check
+              label="Allow iframe embedding"
+              settingKey="settings-auth-allow_iframe_embedding"
+            ></Check>
+            <Message>
+              Keep the login working when Sublexarr is embedded in another site
+              (e.g. Home Assistant, Organizr). Only takes effect over HTTPS.
+              Leave disabled unless needed: it weakens protection against
+              cross-site request forgery.
+            </Message>
+          </Advanced>
         </CollapseBox>
         <CollapseBox
           settingKey="settings-auth-type"
@@ -161,14 +170,22 @@ const SettingsGeneralView: FunctionComponent = () => {
         </CollapseBox>
         <Text
           label="API Key"
+          type={showKey ? "text" : "password"}
+          autoComplete="off"
           // User can copy through the clipboard button
           disabled={window.isSecureContext}
           // Enable user to at least copy when not in secure context
           readOnly={!window.isSecureContext}
-          rightSectionWidth={95}
+          rightSectionWidth={130}
           rightSectionProps={{ style: { justifyContent: "flex-end" } }}
           rightSection={
             <MantineGroup gap="xs" mx="xs" justify="right">
+              <Action
+                label={showKey ? "Hide API Key" : "Show API Key"}
+                settingKey={settingApiKey}
+                icon={showKey ? faEyeSlash : faEye}
+                onClick={() => setShowKey((show) => !show)}
+              />
               {
                 // Clipboard API is only available in secure contexts See: https://developer.mozilla.org/en-US/docs/Web/API/Clipboard_API#interfaces
                 window.isSecureContext && (
@@ -199,36 +216,46 @@ const SettingsGeneralView: FunctionComponent = () => {
           }
           settingKey={settingApiKey}
         ></Text>
-        <Check
-          label="Enable CORS headers"
-          settingKey="settings-cors-enabled"
-        ></Check>
         <Message>
-          Allow third parties to make requests towards your Sublexarr
-          installation. Requires a restart of Sublexarr when changed
+          Other apps use this key to access Sublexarr. Manage translation keys
+          in{" "}
+          <Anchor size="sm" component={Link} to="/settings/ai/provider">
+            AI Integration
+          </Anchor>
+          .
         </Message>
-        <Chips
-          label="Trusted Networks"
-          settingKey="settings-general-trusted_proxy"
-          sanitizeFn={(values: string[] | null) =>
-            values?.map((item) => item.trim()).filter((item) => item !== "")
-          }
-        ></Chips>
-        <Message>
-          IP addresses or CIDR networks of your reverse proxies, for example
-          172.17.0.0/16 for the Docker bridge network or 192.168.1.10 for a
-          single host. Use this when a proxy such as Caddy or Nginx terminates
-          HTTPS in front of Sublexarr. Trusted Networks can set
-          X-Forwarded-Proto, which makes HTTPS work, and X-Forwarded-For, so
-          login attempts are throttled per real client. Requests from other
-          addresses have their forwarded headers ignored. Enter * only if the
-          proxy address cannot be pinned, since any client can then set its own
-          X-Forwarded-For and bypass login throttling. Leave empty if you do not
-          use a reverse proxy: Sublexarr then accepts X-Forwarded-Proto from any
-          client and logs a warning. Changes apply without a restart.
-        </Message>
+        <Advanced>
+          <Check
+            label="Enable CORS headers"
+            settingKey="settings-cors-enabled"
+          ></Check>
+          <Message>
+            Allow third parties to make requests towards your Sublexarr
+            installation. Requires a restart of Sublexarr when changed
+          </Message>
+          <Chips
+            label="Trusted Networks"
+            settingKey="settings-general-trusted_proxy"
+            sanitizeFn={(values: string[] | null) =>
+              values?.map((item) => item.trim()).filter((item) => item !== "")
+            }
+          ></Chips>
+          <Message>
+            IP addresses or CIDR networks of your reverse proxies, for example
+            172.17.0.0/16 for the Docker bridge network or 192.168.1.10 for a
+            single host. Use this when a proxy such as Caddy or Nginx terminates
+            HTTPS in front of Sublexarr. Trusted Networks can set
+            X-Forwarded-Proto, which makes HTTPS work, and X-Forwarded-For, so
+            login attempts are throttled per real client. Requests from other
+            addresses have their forwarded headers ignored. Enter * only if the
+            proxy address cannot be pinned, since any client can then set its
+            own X-Forwarded-For and bypass login throttling. Leave empty if you
+            do not use a reverse proxy: Sublexarr then accepts X-Forwarded-Proto
+            from any client and logs a warning. Changes apply without a restart.
+          </Message>
+        </Advanced>
       </Section>
-      <Section header="Jobs Manager">
+      <Section advanced header="Jobs Manager">
         <Selector
           label="Concurrent Jobs"
           options={range(1, (status?.cpu_cores ?? 3) + 1).map((opt) => ({
@@ -249,10 +276,10 @@ const SettingsGeneralView: FunctionComponent = () => {
           too long.
         </Message>
       </Section>
-      <Section header="Incoming Webhooks">
+      <Section advanced header="Incoming Webhooks">
         <ExternalWebhookSelector />
       </Section>
-      <Section header="Proxy">
+      <Section advanced header="Proxy">
         <Selector
           clearable
           settingKey="settings-proxy-type"

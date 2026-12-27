@@ -13,24 +13,22 @@ type UrlTestResponse =
     };
 
 class RequestUtils {
-  async urlTest(protocol: string, url: string, params?: unknown) {
-    try {
-      const result = await client.axios.get<UrlTestResponse>(
-        `../test/${protocol}/${url}api/system/status`,
-        { params },
+  async urlTest(protocol: string, url: string, { apikey }: { apikey: string }) {
+    // The usual X-API-KEY authenticates Sublexarr. Keep the manager key
+    // separate and out of both servers' access URLs.
+    const headers = { "X-Arr-Api-Key": apikey };
+    const options = { headers, timeout: 8000 };
+    const status = (path: string) =>
+      client.axios.get<UrlTestResponse>(
+        `../test/${protocol}/${url}${path}/system/status`,
+        options,
       );
-      const { data } = result;
-      if (data.status && data.version) {
-        return data;
-      }
-      throw new Error("Cannot get response, fallback to v3 api");
-    } catch {
-      const result = await client.axios.get<UrlTestResponse>(
-        `../test/${protocol}/${url}api/v3/system/status`,
-        { params },
-      );
-      return result.data;
+    const { data } = await status("api/v3");
+    // Only fall back for an absent API route or a non-API landing page.
+    if (!data.status && (data.code === 404 || data.code === 200)) {
+      return (await status("api")).data;
     }
+    return data;
   }
 
   async providerUrlTest(protocol: string, url: string, params?: unknown) {

@@ -11,6 +11,9 @@ vi.mock("@/apis/hooks/system", async (importOriginal) => {
   return {
     ...actual,
     useSystemSettings: vitest.fn(),
+    useBadges: () => ({
+      data: { sonarr_signalr: "DOWN", radarr_signalr: "DOWN" },
+    }),
     useSettingsMutation: vitest.fn(),
   };
 });
@@ -109,6 +112,50 @@ describe("SettingsRadarrView", () => {
     );
   });
 
+  it("allows discarding an import and selecting the same file again", async () => {
+    renderPage(true);
+    const input = screen.getByLabelText("API Key");
+    const picker = screen.getByLabelText("Radarr config.xml");
+    const file = new File(
+      ["<Config><ApiKey>sample-key</ApiKey></Config>"],
+      "config.xml",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Show or hide API key" }),
+    );
+    await userEvent.upload(picker, file);
+    await screen.findByText(/API key imported/);
+    expect(input).toHaveAttribute("type", "password");
+    expect(input).toHaveValue("sample-key");
+
+    await userEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(screen.queryByText(/API key imported/)).not.toBeInTheDocument();
+    expect(input).toHaveValue("radarr-api-key");
+    await userEvent.upload(picker, file);
+    await screen.findByText(/API key imported/);
+    expect(input).toHaveValue("sample-key");
+  });
+
+  it("keeps the existing key after an invalid import and accepts manual entry", async () => {
+    renderPage(true);
+    const input = screen.getByLabelText("API Key");
+    await userEvent.upload(
+      screen.getByLabelText("Radarr config.xml"),
+      new File(["<Config/>"], "config.xml"),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(/valid Radarr/);
+    expect(input).toHaveAttribute("type", "password");
+    expect(input).toHaveValue("radarr-api-key");
+    expect(
+      screen.queryByRole("button", { name: /^Save/ }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.clear(input);
+    await userEvent.type(input, "manual-key");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(input).toHaveValue("manual-key");
+  });
+
   it("should call the connection test API when clicking test", async () => {
     const urlTestSpy = vi
       .spyOn(api.utils, "urlTest")
@@ -153,5 +200,53 @@ describe("SettingsRadarrView", () => {
       }),
       expect.objectContaining({ onSuccess: expect.any(Function) }),
     );
+  });
+
+  it("uses the same clean host, port and path for Test and Save", async () => {
+    const user = userEvent.setup();
+    const test = vi
+      .spyOn(api.utils, "urlTest")
+      .mockResolvedValue({ status: true, version: "5.1", code: 200 });
+    renderPage(true);
+    const address = screen.getByRole("textbox", { name: "Address" });
+    const base = screen.getByRole("textbox", { name: "Base URL" });
+    await user.clear(address);
+    await user.paste("http://192.0.2.1");
+    await user.clear(base);
+    await user.paste("http://192.0.2.1");
+    await user.click(screen.getByRole("button", { name: "Test" }));
+    expect(test).toHaveBeenCalledWith("http", "192.0.2.1:7878/", {
+      apikey: "radarr-api-key",
+    });
+    expect(address).toHaveValue("192.0.2.1");
+    expect(base).toHaveValue("");
+    await screen.findByText(/Connected to Radarr 5.1/);
+    await user.click(screen.getByRole("button", { name: /^Save/ }));
+    const mutate = mockedUseSettingsMutation.mock.results[0].value.mutate;
+    expect(mutate).toHaveBeenCalledWith(
+      { "settings-radarr-ip": "192.0.2.1", "settings-radarr-base_url": "/" },
+      expect.anything(),
+    );
+  });
+
+  it("fills HTTPS, port and proxy path and blocks a conflicting Base URL", async () => {
+    const user = userEvent.setup();
+    renderPage(true);
+    const address = screen.getByRole("textbox", { name: "Address" });
+    const base = screen.getByRole("textbox", { name: "Base URL" });
+    await user.clear(address);
+    await user.paste("https://media.home:443/proxy/radarr/");
+    await user.tab();
+    expect(address).toHaveValue("media.home");
+    expect(screen.getByLabelText("Port")).toHaveValue("443");
+    expect(screen.getByLabelText("SSL")).toBeChecked();
+    expect(base).toHaveValue("proxy/radarr");
+    await user.clear(base);
+    await user.paste("https://another.home/");
+    expect(screen.getByRole("button", { name: "Test" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Save/ })).toBeDisabled();
+    expect(screen.getByRole("alert")).toHaveTextContent("different server");
+    await user.click(screen.getByRole("button", { name: "Discard" }));
+    expect(address).toHaveValue("127.0.0.1");
   });
 });

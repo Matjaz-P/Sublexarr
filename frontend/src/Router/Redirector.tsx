@@ -1,6 +1,7 @@
 import { FunctionComponent, useEffect } from "react";
 import { useNavigate } from "react-router";
 import { LoadingOverlay } from "@mantine/core";
+import { readLocalStorageValue } from "@mantine/hooks";
 import { useSystemSettings } from "@/apis/hooks";
 
 const Redirector: FunctionComponent = () => {
@@ -15,8 +16,10 @@ const Redirector: FunctionComponent = () => {
         navigate("/series", { replace: true });
       } else if (useRadarr) {
         navigate("/movies", { replace: true });
+      } else if (readLocalStorageValue({ key: "folder-scan-options" })) {
+        navigate("/folders", { replace: true });
       } else {
-        navigate("/settings/overview", { replace: true });
+        navigate("/settings/setup", { replace: true });
       }
     }
   }, [data, navigate]);

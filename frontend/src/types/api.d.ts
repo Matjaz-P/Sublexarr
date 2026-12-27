@@ -52,6 +52,8 @@ declare namespace Language {
     mustContain: string[];
     mustNotContain: string[];
     originalFormat: boolean | null;
+    preferTranslation?: boolean;
+    autoTranslateFirst?: boolean;
     tag: string | undefined;
     // Absent on profiles saved before profile types existed, which are basic.
     profileType?: ProfileType;
@@ -120,6 +122,7 @@ interface MonitoredType {
 
 interface RawSubtitleType {
   subtitles: RawSubtitle[];
+  hidden_subtitles?: RawSubtitle[];
 }
 
 type SubtitleType = CamelCaseKeys<RawSubtitleType>;

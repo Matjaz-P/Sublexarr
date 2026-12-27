@@ -53,13 +53,15 @@ describe("OnboardingTour", () => {
     vi.useRealTimers();
   });
 
-  it("auto-starts the tour on a fresh install", async () => {
+  it("leaves guided setup unobstructed on a fresh install", async () => {
     vi.useFakeTimers();
     renderTour();
 
     await advanceAutoStart();
 
-    expect(screen.getByTestId("onboarding-tour-title")).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("onboarding-tour-title"),
+    ).not.toBeInTheDocument();
   });
 
   it("does not auto-start on an already configured install", async () => {

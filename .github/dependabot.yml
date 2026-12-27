@@ -31,9 +31,17 @@ updates:
     target-branch: "main"
   - package-ecosystem: docker
     directory: "/"
+    # Upgrade the interpreter alongside CI and the native OCR and audio wheels.
+    ignore:
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     schedule:
       interval: weekly
   - package-ecosystem: pip
-    directory: "/"
+    directories: ["/", "/desktop"]
+    # Newer NumPy builds require CPU features missing on some supported NAS devices.
+    ignore:
+      - dependency-name: "numpy"
+        versions: [">=2.4.0"]
     schedule:
       interval: weekly

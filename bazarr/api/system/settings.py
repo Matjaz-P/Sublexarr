@@ -86,10 +86,12 @@ def validate_languages_profiles(profiles):
     """
     Return an error message for the first invalid profile, or None if all are valid.
 
-    Only enhanced profiles are checked here. Basic profiles keep their existing handling.
+    Only enhanced profiles need group validation.
     """
     for profile in profiles:
         name = profile.get('name')
+        if any(not isinstance(profile.get(key, False), bool) for key in ('preferTranslation', 'autoTranslateFirst')):
+            return 'The translation preference must be a boolean.'
         profile_type = profile.get('profileType', PROFILE_TYPE_BASIC)
         if profile_type not in (PROFILE_TYPE_BASIC, PROFILE_TYPE_ENHANCED):
             return f'Languages profile {name!r} has an unknown profile type {profile_type!r}'
@@ -122,6 +124,10 @@ class SystemSettings(Resource):
 
     @authenticate
     def post(self):
+        if 'setup-preset' in request.form:
+            from .setup import save_setup
+            return save_setup(request.form)
+
         languages_profiles = request.form.get('languages-profiles')
         profiles_to_save = json.loads(languages_profiles) if languages_profiles else None
         if profiles_to_save is not None:
@@ -174,6 +180,8 @@ class SystemSettings(Resource):
                             None,
                             tag=item['tag'] if 'tag' in item else None,
                             profileType=item.get('profileType', PROFILE_TYPE_BASIC),
+                            preferTranslation=item.get('preferTranslation', TableLanguagesProfiles.preferTranslation),
+                            autoTranslateFirst=item.get('autoTranslateFirst', TableLanguagesProfiles.autoTranslateFirst),
                         )
                         .where(TableLanguagesProfiles.profileId == item['profileId']))
                     existing.remove(item['profileId'])
@@ -192,6 +200,8 @@ class SystemSettings(Resource):
                             None,
                             tag=item['tag'] if 'tag' in item else None,
                             profileType=item.get('profileType', PROFILE_TYPE_BASIC),
+                            preferTranslation=item.get('preferTranslation', False),
+                            autoTranslateFirst=item.get('autoTranslateFirst', False),
                         ))
             for profileId in existing:
                 # Remove deleted profiles

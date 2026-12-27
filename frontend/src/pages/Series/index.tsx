@@ -212,6 +212,7 @@ const SeriesView: FunctionComponent = () => {
   return (
     <Container px={0} fluid>
       <ItemView
+        title="Series"
         queryKey={seriesPaginationKey}
         queryFn={seriesPaginationQuery}
         columns={columns}

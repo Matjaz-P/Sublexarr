@@ -73,13 +73,9 @@ logging.info("Interactive jobs queue started and waiting for tasks")
 
 if not args.no_signalr:
     if settings.general.use_sonarr:
-        sonarr_signalr_thread = Thread(target=sonarr_signalr_client.start)
-        sonarr_signalr_thread.daemon = True
-        sonarr_signalr_thread.start()
+        sonarr_signalr_client.request_restart()
     if settings.general.use_radarr:
-        radarr_signalr_thread = Thread(target=radarr_signalr_client.start)
-        radarr_signalr_thread.daemon = True
-        radarr_signalr_thread.start()
+        radarr_signalr_client.request_restart()
 
 
 if __name__ == "__main__":

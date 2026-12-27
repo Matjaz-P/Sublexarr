@@ -197,3 +197,25 @@ describe("ProfileEditor", () => {
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 });
+
+it("keeps the initial tab independent of automatic translation", async () => {
+  const { onApply } = renderEditor();
+  await userEvent.click(
+    screen.getByRole("switch", { name: /^Open translation first/ }),
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: /Advanced settings/ }),
+  );
+  const automatic = screen.getByRole("switch", {
+    name: /Translate local subtitles/,
+  });
+  expect(automatic).not.toBeChecked();
+  await userEvent.click(automatic);
+  await userEvent.click(screen.getByRole("button", { name: "Apply changes" }));
+  expect(onApply).toHaveBeenCalledWith(
+    expect.objectContaining({
+      preferTranslation: true,
+      autoTranslateFirst: true,
+    }),
+  );
+});

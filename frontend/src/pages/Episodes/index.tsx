@@ -62,28 +62,33 @@ const SeriesEpisodesView: FunctionComponent = () => {
   const available = episodes?.length !== 0;
 
   const details = useMemo(
-    () => [
-      {
-        icon: faHdd,
-        text: `${series?.episodeFileCount} files`,
-      },
-      {
-        icon: faTriangleExclamation,
-        text: `${series?.episodeMissingCount} missing subtitles`,
-      },
-      {
-        icon: series?.ended ? faStop : faPlay,
-        text: series?.ended ? "Ended" : "Continuing",
-      },
-      {
-        icon: faCalendar,
-        text: `Last ${series?.ended ? "aired on" : "known airdate"}: ${series?.lastAired}`,
-      },
-      {
-        icon: faAdjust,
-        text: series?.seriesType ?? "",
-      },
-    ],
+    () =>
+      [
+        {
+          icon: faHdd,
+          text: `${series?.episodeFileCount} ${series?.episodeFileCount === 1 ? "file" : "files"}`,
+        },
+        {
+          icon: faTriangleExclamation,
+          text: series?.profileId
+            ? `${series.episodeMissingCount} wanted`
+            : "No profile",
+        },
+        {
+          icon: series?.ended ? faStop : faPlay,
+          text: series?.ended ? "Ended" : "Continuing",
+        },
+        {
+          icon: faCalendar,
+          text: series?.lastAired
+            ? `Last ${series.ended ? "aired on" : "known airdate"}: ${series.lastAired}`
+            : "",
+        },
+        {
+          icon: faAdjust,
+          text: series?.seriesType ?? "",
+        },
+      ].filter((detail) => detail.text),
     [series],
   );
 
@@ -95,21 +100,18 @@ const SeriesEpisodesView: FunctionComponent = () => {
 
   const onDrop = useCallback(
     (files: File[]) => {
-      if (series && profile) {
+      if (series) {
         modals.openContextModal(SeriesUploadModal, {
           files,
           series,
         });
       } else {
         showNotification(
-          notification.warn(
-            "Cannot Upload Files",
-            "series or language profile is not ready",
-          ),
+          notification.warn("Cannot Upload Files", "Series is not ready"),
         );
       }
     },
-    [modals, profile, series],
+    [modals, series],
   );
 
   useDocumentTitle(
@@ -131,7 +133,7 @@ const SeriesEpisodesView: FunctionComponent = () => {
       <QueryOverlay result={seriesQuery}>
         <UploadDropzone
           openRef={openDropzone}
-          active={profile !== undefined}
+          active={!!series}
           onDrop={onDrop}
         ></UploadDropzone>
         <Toolbox>
@@ -182,7 +184,7 @@ const SeriesEpisodesView: FunctionComponent = () => {
               }
               loading={hasTask}
             >
-              Search
+              Find missing
             </Toolbox.Button>
           </Group>
           <Group gap="xs">
@@ -208,7 +210,6 @@ const SeriesEpisodesView: FunctionComponent = () => {
               disabled={
                 series === undefined ||
                 series.episodeFileCount === 0 ||
-                series.profileId === null ||
                 !available ||
                 hasTask
               }
@@ -251,9 +252,12 @@ const SeriesEpisodesView: FunctionComponent = () => {
           <ItemOverview item={series ?? null} details={details}></ItemOverview>
           <QueryOverlay result={episodesQuery}>
             <Table
+              key={id}
               ref={tableRef}
               episodes={episodes ?? null}
-              disabled={hasTask || !series || series.profileId === null}
+              series={series}
+              profile={profile}
+              disabled={hasTask || !series}
               onAllRowsExpandedChanged={setIsAllRowExpanded}
             ></Table>
           </QueryOverlay>

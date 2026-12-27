@@ -66,9 +66,19 @@ jobs:
           tests/bazarr/test_google_translator.py
           tests/bazarr/test_lingarr_translator.py
           tests/bazarr/test_ui.py
+          tests/bazarr/test_collection.py
+          tests/bazarr/test_folder_sources.py
+          tests/bazarr/test_folder_actions.py
+          tests/bazarr/test_radarr_artwork.py
+          tests/bazarr/test_signalr_client.py
+          tests/bazarr/test_manager_tracks.py
+          tests/bazarr/test_guided_setup.py
+          tests/bazarr/test_api_settings_languages_profiles.py
+          tests/bazarr/test_manual_paths.py
+          tests/bazarr/test_utilities_video_analyzer.py
           tests/subliminal_patch/test_regex_line_limits.py
           tests/subliminal_patch/test_archive_size_limits.py
-          tests/subliminal_patch/test_zimuku.py
+          tests/test_main_ruleset.py
           tests/test_subtitle_samples.py
           desktop/test_organizer.py
           desktop/test_translation.py
@@ -76,6 +86,27 @@ jobs:
           tests/bazarr/test_security_hardening.py
           tests/bazarr/test_scheduler.py
           tests/bazarr/test_check_update.py
+      - name: Check provider configuration, search and downloads offline
+        # These two tests use a live SubDL account. Keep them out of public PR runs.
+        run: >-
+          python -m pytest -q
+          tests/bazarr/test_app_get_providers.py
+          tests/bazarr/test_get_providers_blacklist.py
+          tests/bazarr/test_provider_api_paths.py
+          tests/bazarr/test_provider_catalog.py
+          tests/bazarr/test_renamed_providers.py
+          tests/subliminal_patch/test_altyazidb.py
+          tests/subliminal_patch/test_opensubtitlescom.py
+          tests/subliminal_patch/test_prijevodi.py
+          tests/subliminal_patch/test_subdl.py
+          --deselect=tests/subliminal_patch/test_subdl.py::test_list_subtitles_movie
+          --deselect=tests/subliminal_patch/test_subdl.py::test_download_subtitle
+          tests/subliminal_patch/test_subhd.py
+          tests/subliminal_patch/test_subsdump.py
+          tests/subliminal_patch/test_subsource.py
+          tests/subliminal_patch/test_titlovi.py
+          tests/subliminal_patch/test_tsukihime.py
+          tests/subliminal_patch/test_zimuku.py
   desktop:
     runs-on: windows-latest
     timeout-minutes: 15
@@ -110,6 +141,7 @@ jobs:
         run: |
           mkdir -p subtitle-samples
           docker compose config --quiet
+          docker compose -f compose.yaml -f compose.build.yaml -f compose.folders.yaml config --quiet
           docker compose up --build --wait --wait-timeout 150
           curl -fsS http://127.0.0.1:6768/ | grep -q '<title>Sublexarr</title>'
           docker compose exec -T sublexarr python - < docker/smoke.py

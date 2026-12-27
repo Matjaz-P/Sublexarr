@@ -1,20 +1,45 @@
-.library {
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  gap: var(--mantine-spacing-md);
+
+  @include mantine.dark {
+    --mantine-color-dimmed: var(--mantine-color-dark-1);
+  }
+}
+
+.card {
   padding: var(--mantine-spacing-lg);
   border: 1px solid var(--mantine-color-default-border);
   border-radius: var(--mantine-radius-md);
   background: light-dark(
-    var(--mantine-color-gray-0),
+    var(--mantine-color-white),
     var(--mantine-color-dark-6)
   );
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.heading,
+.row {
+  display: flex;
+  gap: var(--mantine-spacing-sm);
+  align-items: center;
+  color: inherit;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    color: light-dark(
+      var(--mantine-color-brand-7),
+      var(--mantine-color-brand-2)
+    );
+  }
 }
 
 .row {
-  display: flex;
-  gap: var(--mantine-spacing-md);
-  align-items: center;
   padding: 0.8rem 0.6rem;
-  color: inherit;
-  text-decoration: none;
   border-bottom: 1px solid var(--mantine-color-default-border);
 
   &:hover,
@@ -28,13 +53,25 @@
   flex: 1;
 }
 
-.icon {
-  width: 1.3rem;
-  color: light-dark(var(--mantine-color-brand-7), var(--mantine-color-brand-2));
-}
+.links {
+  margin-top: auto;
+  padding-top: var(--mantine-spacing-md);
 
-.links a {
-  color: light-dark(var(--mantine-color-brand-7), var(--mantine-color-brand-2));
-  font-size: var(--mantine-font-size-sm);
-  text-underline-offset: 3px;
+  a {
+    padding: 0.25rem 0.5rem;
+    color: light-dark(
+      var(--mantine-color-brand-8),
+      var(--mantine-color-brand-2)
+    );
+    background: var(--mantine-color-brand-light);
+    border-radius: var(--mantine-radius-sm);
+    font-size: var(--mantine-font-size-sm);
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  }
 }

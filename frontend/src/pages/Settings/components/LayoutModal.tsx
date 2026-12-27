@@ -42,7 +42,7 @@ const LayoutModal: FunctionComponent<Props> = (props) => {
       if (Object.keys(settings).length > 0) {
         const settingsToSubmit = { ...settings };
         runHooks(hooks, settingsToSubmit);
-        LOG("info", "submitting settings", settingsToSubmit);
+        LOG("info", "submitting settings", Object.keys(settingsToSubmit));
         mutate(settingsToSubmit, {
           onSuccess: () => {
             callbackModal(true);

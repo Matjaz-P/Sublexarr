@@ -38,7 +38,7 @@ const ExternalWebhookSelector: FunctionComponent = () => {
         downloaded. For Autopulse auto-configuration with Plex OAuth, see the{" "}
         <Text
           component={Link}
-          to="/settings/integrations/plex"
+          to="/settings/library/plex"
           fw={500}
           c="info"
           td="none"

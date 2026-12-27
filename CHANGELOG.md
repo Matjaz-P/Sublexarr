@@ -1,6 +1,13 @@
 # Sublexarr change log
 
-## Unreleased · 0.1.0-dev.1 · 2026-12-27
+## Unreleased · 0.2.0-dev.1 · Library and subtitle management
+
+- Saved folder libraries now support subtitle profiles, rescan schedules, local season artwork and movie or episode identification without a manager.
+- Added per-video provider search, upload, translation, conversion, OCR and synchronization to Folders. Review an SRT preview, export it or create a new file beside the video. Existing destinations are protected.
+- Added manual search, profile requests, track visibility controls and indexed-file warnings for managed titles. Track inspection explains language detection and ignored streams.
+- Added checkpoint recovery across temporary staging directories for folder translations with Gemini.
+
+## 0.1.0-dev.1 · 2026-12-27
 
 - Added the Windows folder organizer with shared library scanning, manual matching, local OCR and resumable English-to-Slovenian Gemini translation. The desktop tool and web server share the Gemini and OCR code.
 - Added searchable settings, a guided library overview, language and track-type filters, and on-demand page loading. The synthetic search demo is enabled only in explicit preview builds.

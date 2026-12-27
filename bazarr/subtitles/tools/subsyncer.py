@@ -349,9 +349,10 @@ class SubSyncer:
                     if sonarr_episode_id:
                         history_log(action=5, sonarr_series_id=sonarr_series_id, sonarr_episode_id=sonarr_episode_id,
                                     result=result)
-                    else:
+                    elif radarr_id is not None:
                         history_log_movie(action=5, radarr_id=radarr_id, result=result)
             else:
                 logging.error(f'BAZARR unable to sync subtitles: {self.srtin}')
+                return None
 
             return result

@@ -1,13 +1,20 @@
-import { FunctionComponent, ReactNode, useMemo, useState } from "react";
-import { Badge, Container, Group, LoadingOverlay } from "@mantine/core";
+import {
+  FunctionComponent,
+  ReactNode,
+  useContext,
+  useMemo,
+  useState,
+} from "react";
+import { Button, Group, LoadingOverlay, Text } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { useDidUpdate, useDocumentTitle } from "@mantine/hooks";
 import { faRotateLeft, faSave } from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { isEqual } from "lodash";
 import { useSettingsMutation, useSystemSettings } from "@/apis/hooks";
 import { useInstanceName } from "@/apis/hooks/site";
-import { Toolbox } from "@/components";
 import { LoadingProvider } from "@/contexts";
+import OnboardingContext from "@/contexts/Onboarding";
 import {
   FormContext,
   FormValues,
@@ -16,10 +23,16 @@ import {
 import { SettingsProvider } from "@/pages/Settings/utilities/SettingsProvider";
 import { LOG } from "@/utilities/console";
 import { usePrompt } from "@/utilities/routers";
+import styles from "./Form.module.scss";
 
 interface Props {
   name: string;
   children: ReactNode;
+  /** Normalize related fields together. Return null while the page shows a validation error. */
+  prepareSettings?: (
+    settings: Settings,
+    changes: FormValues["settings"],
+  ) => FormValues["settings"] | null;
   /** True while an in-page editor owns the content (e.g. a profile editor). */
   isEditorActive?: boolean;
   /** True when that editor holds changes that have not been applied yet. */
@@ -34,6 +47,7 @@ const Layout: FunctionComponent<Props> = (props) => {
     isDraftDirty = false,
   } = props;
 
+  const tour = useContext(OnboardingContext);
   const { data: settings, isLoading } = useSystemSettings();
   const { mutate, isPending: isMutating } = useSettingsMutation();
   const [isAuthReloadPending, setIsAuthReloadPending] = useState(false);
@@ -45,6 +59,11 @@ const Layout: FunctionComponent<Props> = (props) => {
     },
   });
 
+  const prepared =
+    props.prepareSettings && settings
+      ? props.prepareSettings(settings, form.values.settings)
+      : form.values.settings;
+  const canSave = prepared !== null && Object.keys(prepared).length > 0;
   const submit = (values: FormValues) => {
     // An in-page editor must be applied or cancelled before settings are saved.
     if (isEditorActive) {
@@ -53,11 +72,11 @@ const Layout: FunctionComponent<Props> = (props) => {
 
     const { settings, hooks } = values;
 
-    if (Object.keys(settings).length > 0) {
+    if (canSave) {
       const submittedSettings = { ...settings };
-      const settingsToSubmit = { ...settings };
+      const settingsToSubmit = { ...prepared };
       runHooks(hooks, settingsToSubmit);
-      LOG("info", "submitting settings", settingsToSubmit);
+      LOG("info", "submitting settings", Object.keys(settingsToSubmit));
       mutate(settingsToSubmit, {
         onSuccess: () => {
           // Clear only successfully saved values that have not changed again
@@ -126,41 +145,37 @@ const Layout: FunctionComponent<Props> = (props) => {
       <LoadingProvider value={isLoading || isMutating}>
         <form onSubmit={form.onSubmit(submit)} style={{ position: "relative" }}>
           <LoadingOverlay visible={settings === undefined}></LoadingOverlay>
-          <Toolbox>
-            <Group>
-              <Toolbox.Button
-                type="submit"
-                icon={faSave}
-                data-onboarding="settings-save"
-                loading={isMutating}
-                disabled={isEditorActive || totalStagedCount === 0}
-                rightSection={
-                  <Badge size="xs" radius="sm" hidden={totalStagedCount === 0}>
-                    {totalStagedCount}
-                  </Badge>
-                }
-              >
-                Save
-              </Toolbox.Button>
-              <Toolbox.Button
-                type="button"
-                icon={faRotateLeft}
-                disabled={
-                  isEditorActive || totalStagedCount === 0 || isMutating
-                }
-                onClick={() => {
-                  form.reset();
-                }}
-              >
-                Discard
-              </Toolbox.Button>
+          <FormContext.Provider value={form}>{children}</FormContext.Provider>
+          {(totalStagedCount > 0 || tour?.isTourOpen) && !isEditorActive && (
+            <Group className={styles.save} justify="space-between" gap="xs">
+              <Text size="sm" role="status">
+                {totalStagedCount === 1
+                  ? "1 unsaved change"
+                  : totalStagedCount + " unsaved changes"}
+              </Text>
+              <Group gap="xs">
+                <Button
+                  type="button"
+                  variant="subtle"
+                  color="gray"
+                  leftSection={<FontAwesomeIcon icon={faRotateLeft} />}
+                  disabled={totalStagedCount === 0 || isMutating}
+                  onClick={() => form.reset()}
+                >
+                  Discard
+                </Button>
+                <Button
+                  type="submit"
+                  leftSection={<FontAwesomeIcon icon={faSave} />}
+                  data-onboarding="settings-save"
+                  loading={isMutating}
+                  disabled={!canSave}
+                >
+                  Save
+                </Button>
+              </Group>
             </Group>
-          </Toolbox>
-          <FormContext.Provider value={form}>
-            <Container size="xl" mx={0}>
-              {children}
-            </Container>
-          </FormContext.Provider>
+          )}
         </form>
       </LoadingProvider>
     </SettingsProvider>

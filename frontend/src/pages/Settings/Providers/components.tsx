@@ -309,7 +309,7 @@ const ProviderTool: FunctionComponent<ProviderToolProps> = ({
     [info, enabledProviders, modals, settingsKey, form],
   );
 
-  const canSave = info !== null;
+  const canSave = Boolean(info?.key) && !info?.retired;
 
   const onSelect = useCallback((item: Nullable<ProviderInfo>) => {
     if (item) {
@@ -326,8 +326,8 @@ const ProviderTool: FunctionComponent<ProviderToolProps> = ({
     () =>
       availableOptions.filter(
         (v) =>
-          enabledProviders?.find((p) => p === v.key && p !== info?.key) ===
-          undefined,
+          v.key === info?.key ||
+          (!v.retired && !enabledProviders?.includes(v.key)),
       ),
     [info?.key, enabledProviders, availableOptions],
   );

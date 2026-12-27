@@ -33,6 +33,7 @@ class Episodes(Resource):
         'sonarrEpisodeId': fields.Integer(),
         'sonarrSeriesId': fields.Integer(),
         'subtitles': fields.Nested(get_subtitles_model),
+        'hidden_subtitles': fields.List(fields.Nested(get_subtitles_model), default=[]),
         'title': fields.String(),
         'sceneName': fields.String(),
     })

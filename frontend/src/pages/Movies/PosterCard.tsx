@@ -1,9 +1,12 @@
 import { FunctionComponent } from "react";
-import { Badge, Group, Stack, Tooltip } from "@mantine/core";
+import { Badge, Group, Stack, Text, Tooltip } from "@mantine/core";
 import { faBookmark as farBookmark } from "@fortawesome/free-regular-svg-icons";
-import { faBookmark, faWrench } from "@fortawesome/free-solid-svg-icons";
+import {
+  faBookmark,
+  faCheck,
+  faWrench,
+} from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { uniqueId } from "lodash";
 import { Action } from "@/components";
 import Language from "@/components/bazarr/Language";
 import { PosterCard, PosterCardSelection } from "@/components/cards";
@@ -32,6 +35,7 @@ const MoviePosterCard: FunctionComponent<Props> = ({
       title={title}
       year={year}
       poster={poster}
+      fanart={item.fanart}
       to={`/movies/${radarrId}`}
       header={
         <Tooltip
@@ -55,13 +59,17 @@ const MoviePosterCard: FunctionComponent<Props> = ({
       }
       selection={selection}
     >
-      {missingSubtitles.length > 0 && (
-        <Group gap={4} mt={4} wrap="nowrap">
+      {missingSubtitles.length > 0 ? (
+        <Group gap={4} justify="center">
+          <Text size="xs" fw={600}>
+            Missing
+          </Text>
           {visible.map((v) => (
             <Badge
               size="xs"
-              color="warning"
-              key={uniqueId(`${BuildKey(v.code2, v.hi, v.forced)}_`)}
+              bg="warning.3"
+              c="dark.9"
+              key={BuildKey(v.code2, v.hi, v.forced)}
             >
               <Language.Text value={v}></Language.Text>
             </Badge>
@@ -72,19 +80,32 @@ const MoviePosterCard: FunctionComponent<Props> = ({
                 <Stack gap={2}>
                   {hidden.map((v) => (
                     <Language.Text
-                      key={uniqueId(`${BuildKey(v.code2, v.hi, v.forced)}_`)}
+                      key={BuildKey(v.code2, v.hi, v.forced)}
                       value={v}
                     ></Language.Text>
                   ))}
                 </Stack>
               }
             >
-              <Badge size="xs" color="warning">
+              <Badge size="xs" bg="warning.3" c="dark.9">
                 +{hidden.length}
               </Badge>
             </Tooltip>
           )}
         </Group>
+      ) : item.profileId ? (
+        <Group gap={5} justify="center">
+          <FontAwesomeIcon
+            icon={faCheck}
+            size="xs"
+            color="var(--mantine-color-brand-3)"
+          />
+          <Text size="xs" fw={600}>
+            Complete
+          </Text>
+        </Group>
+      ) : (
+        <Text size="xs">No profile</Text>
       )}
     </PosterCard>
   );

@@ -1,6 +1,6 @@
 {
   "name": "sublexarr",
-  "version": "0.1.0-dev.1",
+  "version": "0.2.0-dev.1",
   "description": "Manage, translate and convert subtitles for Sonarr and Radarr.",
   "repository": {
     "type": "git",

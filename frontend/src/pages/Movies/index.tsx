@@ -197,6 +197,7 @@ const MovieView: FunctionComponent = () => {
   return (
     <Container fluid px={0}>
       <ItemView
+        title="Movies"
         queryKey={moviesPaginationKey}
         queryFn={moviesPaginationQuery}
         columns={columns}

@@ -53,7 +53,7 @@ const SettingsUIView: FunctionComponent = () => {
           defaultValue={"auto"}
         ></Selector>
       </Section>
-      <Section header="Badge Display">
+      <Section advanced header="Badge Display">
         <Selector
           label="Show Live Badge"
           options={showLiveBadgeOption}

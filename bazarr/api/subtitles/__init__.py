@@ -1,6 +1,7 @@
 # coding=utf-8
 
 from .subtitles import api_ns_subtitles
+from . import inspect_tracks  # noqa: F401
 from .subtitles_info import api_ns_subtitles_info
 from .subtitles_contents import api_ns_subtitle_contents
 

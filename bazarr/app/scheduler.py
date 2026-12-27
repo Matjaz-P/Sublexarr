@@ -26,6 +26,7 @@ from subtitles.wanted import wanted_search_missing_subtitles_series, wanted_sear
 from subtitles.upgrade import upgrade_subtitles
 from utilities.cache import cache_maintenance
 from utilities.health import check_health
+from utilities.folder_libraries import libraries
 from utilities.backup import backup_to_zip
 
 from .config import settings
@@ -106,6 +107,9 @@ class Scheduler:
         self.__upgrade_subtitles_task()
         self.__randomize_interval_task()
         self.__automatic_backup()
+        self.aps_scheduler.add_job(libraries.scheduled, 'interval', minutes=5, max_instances=1,
+                                   coalesce=True, misfire_grace_time=60, id='folder_libraries',
+                                   name='Check saved folder scan schedules', replace_existing=True)
         if args.no_tasks:
             self.__no_task()
 

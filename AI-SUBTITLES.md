@@ -13,11 +13,11 @@ The sampler is independent of the web app. Never commit your subtitles, translat
 
 ## First library translation
 
-1. Open [Translation settings in Docker](http://127.0.0.1:6768/settings/providers/translation) or [the native installation](http://127.0.0.1:6767/settings/providers/translation).
-2. Select **Google Gemini**. Paste a [Google AI Studio key](https://aistudio.google.com/apikey) into **Gemini API keys**, press Enter, and click **Test Connection**. This sends one short English phrase for translation into Slovenian. Save the settings after the test.
+1. Open **Settings → AI Integration** in [Docker](http://127.0.0.1:6768/settings/ai/provider) or [the native installation](http://127.0.0.1:6767/settings/ai/provider).
+2. Select **Google Gemini**. Paste a [Google AI Studio key](https://aistudio.google.com/apikey) into **Gemini API key** and click **Test Connection**. This sends one short English phrase for translation into Slovenian. Save the settings after the test.
 3. Connect Sonarr for series or Radarr for movies. Sublexarr needs read access to the video and permission to write subtitles in its configured location. Configure path mappings if the services see different paths for the same files.
 4. Open an English subtitle's menu on a movie or episode. Choose **Translate…**, confirm **Slovenian**, and start. Check the jobs queue for progress. A movie named `Film.mkv` normally gets a separate `Film.sl.srt`. The English track stays available. A successful translation can replace an existing target-language file of the same name.
-5. For another target, enable it in **Settings → Languages** and choose it in the dialog. Change **Preferred translation language** to its two-letter code to make it the default.
+5. For another target, enable it in **Settings → Subtitles → Languages** and choose it in the dialog. To set the default, choose the language under **Settings → AI Integration → Translate to**.
 
 The initial Gemini model is `gemini-3.1-flash-lite`. Model availability and [rate limits](https://ai.google.dev/gemini-api/docs/rate-limits) depend on your project. Check [pricing](https://ai.google.dev/gemini-api/docs/pricing) before enabling automated work. The app does not enforce a spending limit.
 
@@ -27,7 +27,7 @@ The initial Gemini model is `gemini-3.1-flash-lite`. Model availability and [rat
 - On interruption, run the same translation again to resume. Completed batches are stored under `data/cache/translations/` until success. A changed source, destination, model or language pair starts a fresh translation. Abandoned checkpoints contain translated dialogue and can be removed when no jobs are running.
 - Cloud translation sends subtitle text to the selected provider. Gemini may also receive the title, year, IMDb identifier and overview from the library. Video and audio stay local. Keep the Sublexarr data folder and web interface private because the settings include API credentials.
 - **OpenAI** and **Anthropic Claude** each have their own key and model ID. Enter a model available to your account. Claude uses [Anthropic's Chat Completions compatibility endpoint](https://platform.claude.com/docs/en/api/openai-sdk). The separate **OpenAI-compatible API** option is for a configurable endpoint such as a local model server.
-- Automatic fallback starts disabled. To use it, assign a language profile that requests Slovenian, turn on **Translate a fallback subtitle** and keep the source set to `en`. If a search misses the target, Sublexarr checks for a usable English sidecar, tries providers, then checks embedded tracks. The profile controls the requested languages.
+- Automatic fallback starts disabled. To use it, assign a language profile that requests Slovenian, turn on **Translate automatically when a subtitle is missing** and keep the source set to `en`. If a search misses the target, Sublexarr checks for a usable English sidecar, tries providers, then checks embedded tracks. The profile controls the requested languages. Its optional **Translate local subtitles before searching providers** setting also requires automatic fallback. See [profile preferences and quota use](docs/SUBTITLES.md#choose-how-translation-works).
 
 ## Convert subtitles for Jellyfin
 
@@ -39,7 +39,7 @@ Enable the Jellyfin library refresh options in Sublexarr or rescan the item in J
 
 ## Running alongside Jellyfin on a small CPU
 
-The [Intel J6412](https://www.intel.com/content/www/us/en/products/sku/214758/intel-celeron-processor-j6412-1-5m-cache-up-to-2-60-ghz/specifications.html) has four cores. The default on a four-core machine is two Sublexarr jobs. Reduce **Settings → General → Jobs Manager → Concurrent Jobs** to one if playback competes for disk bandwidth. Existing installations retain their saved settings.
+The [Intel J6412](https://www.intel.com/content/www/us/en/products/sku/214758/intel-celeron-processor-j6412-1-5m-cache-up-to-2-60-ghz/specifications.html) has four cores. The default on a four-core machine is two Sublexarr jobs. If playback competes for disk bandwidth, open **Settings → System → Access & security**, enable **Show Advanced** and reduce **Concurrent Jobs** to one. Existing installations retain their saved settings.
 
 - Gemini runs remotely. Sublexarr parses SRT once and converts other text formats in memory.
 - One local OCR job runs at a time. Tesseract defaults to one OpenMP thread unless you set `OMP_THREAD_LIMIT`. The app uses the fast language data installed below. The first run may read the entire container, even though only the chosen subtitle stream is decoded for OCR.

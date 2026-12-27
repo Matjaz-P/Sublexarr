@@ -373,3 +373,19 @@ def test_reject_cross_site_prefers_sec_fetch_site_over_origin():
     Test that a cross-site Sec-Fetch-Site is refused even when Origin matches the host.
     """
     assert _call_protected({'Sec-Fetch-Site': 'cross-site', 'Origin': 'http://localhost'}) == ('Forbidden', 403)
+
+
+def test_manager_test_sends_only_manager_key_in_upstream_header():
+    from bazarr.app.ui import proxy
+    app = Flask(__name__)
+    with app.test_request_context('/test/http/sonarr:8989/api/v3/system/status',
+                                  headers={'X-Api-Key': 'local', 'X-Arr-Api-Key': 'manager'}), \
+            patch('bazarr.app.ui.settings') as config, patch('bazarr.app.ui.requests.get') as get:
+        config.auth.type = None
+        get.return_value.status_code = 200
+        get.return_value.json.return_value = {'version': '4.0'}
+        assert proxy('http', 'sonarr:8989/api/v3/system/status')['version'] == '4.0'
+        assert get.call_args.kwargs['headers']['X-Api-Key'] == 'manager'
+        assert 'manager' not in str(get.call_args.args)
+        assert 'local' not in str(get.call_args)
+        assert get.call_args.kwargs['allow_redirects'] is False

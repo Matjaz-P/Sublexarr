@@ -127,7 +127,7 @@ const SettingsPlexView = () => {
                     To enable the webhook trigger, see the{" "}
                     <Text
                       component={Link}
-                      to="/settings/application/general"
+                      to="/settings/system/general?advanced=1"
                       fw={500}
                       c="info"
                       td="none"

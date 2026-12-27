@@ -5,13 +5,11 @@ export type ViewMode = "table" | "poster";
 export const seriesViewModeKey = "series-view-mode";
 export const moviesViewModeKey = "movies-view-mode";
 
-// Persists the list view mode (table/poster) in the browser so it survives
-// restarts. Reads synchronously on mount to avoid flashing the table view
-// before switching to a persisted poster view.
+// Read synchronously so a saved table preference never flashes the poster grid.
 export const useViewMode = (key: string) => {
   return useLocalStorage<ViewMode>({
     key,
-    defaultValue: "table",
+    defaultValue: "poster",
     getInitialValueInEffect: false,
   });
 };

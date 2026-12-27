@@ -2,6 +2,7 @@ import {
   FunctionComponent,
   PropsWithChildren,
   ReactNode,
+  useContext,
   useId,
   useState,
 } from "react";
@@ -18,10 +19,13 @@ import {
   faChevronRight,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { AdvancedContext } from "../utilities/advanced";
+import styles from "./Form.module.scss";
 
 interface SectionProps {
   header: string;
   hidden?: boolean;
+  advanced?: boolean;
   /** When true, the header becomes a clickable toggle with a chevron. */
   collapsible?: boolean;
   /** Initial open state when collapsible (defaults to open). */
@@ -35,12 +39,14 @@ type Props = PropsWithChildren<SectionProps>;
 export const Section: FunctionComponent<Props> = ({
   header,
   hidden,
+  advanced,
   collapsible,
   defaultCollapsed,
   summary,
   children,
 }) => {
   const [open, setOpen] = useState<boolean>(!collapsible || !defaultCollapsed);
+  const showAdvanced = useContext(AdvancedContext);
   const contentId = useId();
 
   const headerContent = (
@@ -56,9 +62,9 @@ export const Section: FunctionComponent<Props> = ({
 
   return (
     <Stack
-      display={hidden ? "none" : undefined}
+      display={hidden || (advanced && !showAdvanced) ? "none" : undefined}
       gap="xs"
-      my="lg"
+      className={styles.section}
       data-testid={`section-${header}`}
     >
       {collapsible ? (

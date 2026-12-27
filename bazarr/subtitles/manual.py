@@ -47,8 +47,15 @@ def _build_release_info(subtitle):
 from .language_utils import format_episode_part, resolve_audio_language
 
 
+def search_language(code):
+    # alpha3_from_alpha2 normally strips suffixes. Only accept an exact code from the catalog here.
+    if len(code) != 2 or not alpha3_from_alpha2(code):
+        raise ValueError('Unsupported language')
+    return code
+
+
 @update_pools
-def manual_search(path, profile_id, providers, sceneName, title, media_type):
+def manual_search(path, profile_id, providers, sceneName, title, media_type, language=None):
     logging.debug(f'BAZARR Manually searching subtitles for this file: {path}')
 
     final_subtitles = []
@@ -56,6 +63,12 @@ def manual_search(path, profile_id, providers, sceneName, title, media_type):
     pool = _get_pool(media_type, profile_id)
 
     language_set, original_format, hi_excluded_keys = _get_language_obj(profile_id=profile_id)
+    if language:
+        # Keep release constraints and output format. Only this request's languages change.
+        target = _get_lang_obj(alpha3_from_alpha2(search_language(language)))
+        language_set = {Language.rebuild(target, hi=hi, forced=forced)
+                        for hi in (False, True) for forced in (False, True)}
+        hi_excluded_keys = set()
     also_forced = any([x.forced for x in language_set])
     forced_required = all([x.forced for x in language_set])
     normal = not also_forced and not forced_required and all([not x.hi for x in language_set])
@@ -136,6 +149,9 @@ def manual_search(path, profile_id, providers, sceneName, title, media_type):
                 if original_format in (1, "1", "True", True):
                     s.use_original_format = True
 
+                if language:
+                    # Preserve explicit one-off intent for the subsequent download of this cached result.
+                    s.sublexarr_language_override = True
                 subtitles_list.append(
                     dict(score=round((score / max_score * 100), 2),
                          orig_score=score,
@@ -178,10 +194,11 @@ def manual_download_subtitle(path, audio_language, hi, forced, subtitle, provide
         return 'Subtitle not found in cache. Please search again.'
 
     # check if trying to download HI for an excluded language
-    if hi == 'True' and subtitle.hearing_impaired:
+    if (profile_id and hi == 'True' and subtitle.hearing_impaired
+            and not getattr(subtitle, 'sublexarr_language_override', False)):
         profile = get_profiles_list(profile_id=profile_id)
         lang_alpha2 = alpha2_from_alpha3(subtitle.language.alpha3)
-        for item in profile['items']:
+        for item in profile['items'] if isinstance(profile, dict) else []:
             if item['language'] == lang_alpha2 and item['forced'] == ('True' if subtitle.language.forced else 'False'):
                 if item['hi'] == HI_EXCLUDED:
                     logging.error(f"BAZARR Cannot download hearing-impaired subtitle for {lang_alpha2}: this language is set to exclude HI subtitles")

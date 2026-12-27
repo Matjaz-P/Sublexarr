@@ -1,5 +1,5 @@
 import { FunctionComponent } from "react";
-import { Group, Progress, Tooltip } from "@mantine/core";
+import { Group, Progress, Text, Tooltip } from "@mantine/core";
 import { faBookmark as farBookmark } from "@fortawesome/free-regular-svg-icons";
 import {
   faBookmark,
@@ -34,7 +34,11 @@ const SeriesPosterCard: FunctionComponent<Props> = ({
     sonarrSeriesId,
   } = item;
 
-  const label = `${episodeFileCount - episodeMissingCount}/${episodeFileCount}`;
+  const label = !profileId
+    ? "No profile"
+    : episodeFileCount === 0
+      ? "No episodes"
+      : `${episodeMissingCount} wanted · ${episodeFileCount} episodes`;
 
   const value =
     episodeFileCount === 0 || !profileId
@@ -46,6 +50,7 @@ const SeriesPosterCard: FunctionComponent<Props> = ({
       title={title}
       year={year}
       poster={poster}
+      fanart={item.fanart}
       to={`/series/${sonarrSeriesId}`}
       header={
         <Group gap="xs" wrap="nowrap">
@@ -72,14 +77,19 @@ const SeriesPosterCard: FunctionComponent<Props> = ({
       }
       selection={selection}
     >
-      <Tooltip label={`Episodes with subtitles: ${label}`}>
-        <Progress.Root size="sm" mt={4}>
-          <Progress.Section
-            value={value}
-            color={episodeMissingCount === 0 ? "brand" : "warning"}
-          ></Progress.Section>
-        </Progress.Root>
-      </Tooltip>
+      <Text size="xs" fw={600}>
+        {label}
+      </Text>
+      {profileId && episodeFileCount > 0 ? (
+        <Progress
+          aria-label="Episodes with no outstanding requests"
+          value={value}
+          color={episodeMissingCount === 0 ? "brand" : "warning"}
+          size={4}
+          radius={0}
+          mt={4}
+        />
+      ) : null}
     </PosterCard>
   );
 };

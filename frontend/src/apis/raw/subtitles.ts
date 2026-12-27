@@ -6,6 +6,36 @@ class SubtitlesApi extends BaseApi {
     super("/subtitles");
   }
 
+  async inspect(type: "movie" | "episode", id: number) {
+    return this.get<{
+      path: string | null;
+      issue:
+        "local" | "unavailable" | "unreadable" | "disabled" | "probe" | null;
+      tracks: {
+        index: number;
+        language: string;
+        codec: string;
+        bitmap: boolean;
+        ignored: boolean;
+        partial: boolean;
+        forced: boolean;
+        sdh: boolean;
+        source: "tag" | "label" | "default" | "unknown";
+        filter: "PGS" | "VobSub" | "ASS" | null;
+        status:
+          | "indexed"
+          | "pending"
+          | "unknown"
+          | "different"
+          | "hidden"
+          | "filtered"
+          | "disabled"
+          | "commentary"
+          | "unverified";
+      }[];
+    }>(`/inspect/${type}/${id}`);
+  }
+
   async getRefTracksByEpisodeId(
     subtitlesPath: string,
     sonarrEpisodeId: number,

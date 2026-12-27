@@ -37,7 +37,7 @@ export const useFormActions = () => {
   });
 
   const update = useCallback((object: Record<string, unknown>) => {
-    LOG("info", `Updating values`, object);
+    LOG("info", `Updating values`, Object.keys(object));
     formRef.current.setValues((values) => {
       const changes = { ...values.settings, ...object };
       return { ...values, settings: changes };
@@ -45,7 +45,7 @@ export const useFormActions = () => {
   }, []);
 
   const setValue = useCallback((v: unknown, key: string, hook?: HookType) => {
-    LOG("info", `Updating value of ${key}`, v);
+    LOG("info", `Updating value of ${key}`);
     formRef.current.setValues((values) => {
       const changes = { ...values.settings, [key]: v };
       const hooks = { ...values.hooks };
@@ -95,11 +95,11 @@ export const runHooks = (
 ) => {
   for (const key in settings) {
     if (key in hooks) {
-      LOG("info", "Running submit hook for", key, settings[key]);
+      LOG("info", "Running submit hook for", key);
       const value = settings[key];
       const fn = hooks[key];
       settings[key] = fn(value);
-      LOG("info", "Finish submit hook", key, settings[key]);
+      LOG("info", "Finish submit hook", key);
     }
   }
 };

@@ -687,7 +687,7 @@ array_keys = ['oidc_allowed_subjects',
 
 empty_values = ['', 'None', 'null', 'undefined', None, []]
 
-str_keys = ['chmod', 'log_include_filter', 'log_exclude_filter', 'password', 'f_password', 'hashed_password',
+str_keys = ['apikey', 'chmod', 'log_include_filter', 'log_exclude_filter', 'password', 'f_password', 'hashed_password',
             'oidc_issuer', 'oidc_client_id', 'oidc_client_secret_file', 'oidc_redirect_uri']
 float_keys = ['quality_min_score', 'quality_max_framerate_deviation']
 
@@ -1114,17 +1114,11 @@ def save_settings(settings_items):
 
         if sonarr_changed:
             from .signalr_client import sonarr_signalr_client
-            try:
-                sonarr_signalr_client.restart()
-            except Exception:
-                pass
+            sonarr_signalr_client.request_restart()
 
         if radarr_changed:
             from .signalr_client import radarr_signalr_client
-            try:
-                radarr_signalr_client.restart()
-            except Exception:
-                pass
+            radarr_signalr_client.request_restart()
 
         if update_path_map:
             from utilities.path_mappings import path_mappings

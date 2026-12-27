@@ -412,6 +412,9 @@ class OpenAICompatibleTranslatorService:
                 add_translator_info(temporary, f'# Subtitles translated with {self._setting("openai_model", provider_name)} # ')
             message = (f'{language_from_alpha2(self.from_lang)} subtitles translated to '
                        f'{language_from_alpha3(self.to_lang)} using {provider_name}.')
+            # Standalone output is reviewed before saving and has no manager history row.
+            if self.media_type == 'folder':
+                return self.dest_srt_file
             result = create_process_result(message, self.video_path, self.orig_to_lang, self.forced, self.hi,
                                            self.dest_srt_file, self.media_type)
             if self.media_type == 'episode':

@@ -1,5 +1,5 @@
 import React, { Fragment } from "react";
-import { Box, Table, Text } from "@mantine/core";
+import { Box, Table, UnstyledButton } from "@mantine/core";
 import { faChevronCircleRight } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { flexRender } from "@tanstack/react-table";
@@ -17,7 +17,7 @@ const renderCell = <T extends RowData = RowData>(
 ) => {
   if (cell.getIsGrouped()) {
     return (
-      <div>{flexRender(cell.column.columnDef.cell, cell.getContext())}</div>
+      <span>{flexRender(cell.column.columnDef.cell, cell.getContext())}</span>
     );
   } else if (row.getCanExpand() || cell.getIsAggregated()) {
     return null;
@@ -36,7 +36,13 @@ const renderRow = <T extends RowData>(row: Row<T>) => {
       return (
         <Table.Tr key={row.id} style={{ cursor: "pointer" }}>
           <Table.Td key={cell.id} colSpan={row.getVisibleCells().length}>
-            <Text p={2} onClick={() => row.toggleExpanded()}>
+            <UnstyledButton
+              type="button"
+              p={2}
+              w="100%"
+              aria-expanded={row.getIsExpanded()}
+              onClick={() => row.toggleExpanded()}
+            >
               {flexRender(cell.column.columnDef.cell, cell.getContext())}
               <Box component="span" mx={12}>
                 <FontAwesomeIcon
@@ -44,7 +50,7 @@ const renderRow = <T extends RowData>(row: Row<T>) => {
                   rotation={rotation}
                 ></FontAwesomeIcon>
               </Box>
-            </Text>
+            </UnstyledButton>
           </Table.Td>
         </Table.Tr>
       );
