@@ -84,6 +84,7 @@ const SettingsOverview = () => {
   const { data: languages } = useEnabledLanguages();
   const { data: profiles } = useLanguageProfiles();
   const [query, setQuery] = useState("");
+  const [desktopOpen, setDesktopOpen] = useState(false);
   useDocumentTitle(
     `Settings · ${settings?.general.instance_name ?? "Sublexarr"}`,
   );
@@ -227,7 +228,37 @@ const SettingsOverview = () => {
                     Try sample search
                   </Button>
                 )}
+                {!connected && (
+                  <Button
+                    variant="subtle"
+                    aria-expanded={desktopOpen}
+                    aria-controls="folder-setup"
+                    onClick={() => setDesktopOpen((open) => !open)}
+                  >
+                    Use a folder instead
+                  </Button>
+                )}
               </Group>
+              {!connected && (
+                <Stack
+                  id="folder-setup"
+                  display={desktopOpen ? undefined : "none"}
+                  mt="md"
+                  gap={4}
+                >
+                  <Text fw={600}>Sublexarr Desktop for Windows</Text>
+                  <Text size="sm">
+                    Open Sublexarr-Organizer.exe on the PC that can access your
+                    files. Choose a local or NAS folder. Use Find Slovenian
+                    subtitles to check English tracks, or Organize files to
+                    match and convert existing subtitles.
+                  </Text>
+                  <Text size="sm" c="dimmed">
+                    Scanning and OCR are local. Only confirmed translations send
+                    dialogue to Gemini. The desktop app uses its own key.
+                  </Text>
+                </Stack>
+              )}
             </section>
             <section aria-label="Subtitle settings">
               <Title order={4} mb="xs">

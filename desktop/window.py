@@ -1,34 +1,34 @@
-"""Small offline preview. Run from the repository with python -m desktop.window."""
+"""Sublexarr desktop. Run from the repository with python -m desktop.window."""
 
 from pathlib import Path
 from queue import Empty, Queue
 import sys
 import threading
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import messagebox, ttk
 
 if not getattr(sys, "frozen", False):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "libs"))
 
 from desktop.organizer import LANGUAGES, scan
+from desktop.translate_view import TranslationPanel
+from desktop.workspace import Workspace
 
 
 class Organizer:
-    def __init__(self, root):
-        self.root = root
-        root.title("Sublexarr  ·  Folder organizer")
-        root.geometry("1000x660")
-        root.minsize(800, 530)
-        root.configure(bg="#f5f8fa")
-        root.option_add("*Font", "{Segoe UI} 10")
+    def __init__(self, workspace):
+        self.workspace = workspace
+        self.notebook = workspace.book
+        self.root = root = workspace.organize
+        self.focus_video = None
         self.plan = None
         self.busy = False
         self.messages = Queue()
         self.cancel = threading.Event()
         self.selected = set()
         self.filter = tk.StringVar(value="All files")
-        self.recursive = tk.BooleanVar(value=True)
-        self.location = tk.StringVar(value="No folder selected")
+        self.recursive = workspace.recursive
+        self.location = workspace.folder
         self.status = tk.StringVar(value="Choose a folder to preview subtitle matches.")
         self.details = tk.StringVar(value="No changes will be made during scanning.")
         self.languages = sorted((name + "  ·  " + code, code) for code, name in LANGUAGES.items())
@@ -36,6 +36,8 @@ class Organizer:
         style = ttk.Style(root)
         style.theme_use("clam")
         style.configure(".", font=("Segoe UI", 10), background="#f5f8fa", foreground="#172d36")
+        style.configure("TNotebook.Tab", padding=(18, 8), font=("Segoe UI Semibold", 10))
+        style.map("TNotebook.Tab", background=[("selected", "#d4f5ee")], foreground=[("selected", "#075f59")])
         style.configure("TButton", padding=(12, 7), background="#ffffff", bordercolor="#cedbdf")
         style.map("TButton", background=[("active", "#e7f3f0")])
         style.configure("Primary.TButton", font=("Segoe UI Semibold", 10), background="#087d73",
@@ -48,27 +50,16 @@ class Organizer:
                         relief="flat", background="#e4ecef")
         style.configure("TCombobox", padding=5, arrowsize=14)
         style.map("TCombobox", fieldbackground=[("readonly", "white")])
-        header = tk.Frame(root, background="#102f39", padx=23, pady=14)
-        header.pack(fill="x")
-        tk.Label(header, text="Sublexarr", font=("Segoe UI Semibold", 17), fg="#85f5d4",
-                 bg="#102f39").pack(side="left")
-        tk.Label(header, text="Folder organizer", fg="white", bg="#102f39").pack(side="left", padx=15)
-        tk.Label(header, text="Local only", fg="#bcd7d8", bg="#102f39").pack(side="right")
-
-        main = ttk.Frame(root, padding=(22, 16))
+        main = ttk.Frame(root, padding=(20, 12))
         main.pack(fill="both", expand=True)
         controls = ttk.Frame(main)
-        controls.pack(fill="x")
-        self.open = ttk.Button(controls, text="Choose folder…", style="Primary.TButton", command=self.choose)
-        self.open.pack(side="left")
-        self.rescan = ttk.Button(controls, text="Rescan", command=self.scan_again, state="disabled")
-        self.rescan.pack(side="left", padx=8)
-        self.deep = ttk.Checkbutton(controls, text="Include subfolders", variable=self.recursive,
-                                    command=self.scan_again)
-        self.deep.pack(side="left", padx=6)
+        controls.pack(fill="x", pady=(0, 9))
+        self.back = ttk.Button(controls, text="← Back to translations", command=workspace.back_to_translations)
+        self.back.pack(side="left")
+        self.show_all = ttk.Button(controls, text="Show all videos", command=self.clear_focus)
+        self.focus_label = ttk.Label(controls, text="Local conversion only", foreground="#526871")
+        self.focus_label.pack(side="left", padx=12)
         self.stop = ttk.Button(controls, text="Cancel scan", command=self.cancel.set)
-        self.folder = ttk.Label(main, textvariable=self.location, foreground="#526871")
-        self.folder.pack(anchor="w", fill="x", pady=(8, 15))
         bar = ttk.Frame(main)
         bar.pack(fill="x", pady=(0, 9))
         ttk.Label(bar, textvariable=self.status, font=("Segoe UI Semibold", 10)).pack(side="left")
@@ -118,22 +109,24 @@ class Organizer:
                                 command=self.write, state="disabled")
         self.apply.pack(side="right")
         ttk.Label(footer, text="Originals stay in place.", foreground="#526871").pack(side="right", padx=10)
-        self.root.protocol("WM_DELETE_WINDOW", self.close)
 
-    def close(self):
-        if self.busy and self.plan:
-            return
-        self.cancel.set()
-        self.root.destroy()
+    def invalidate(self):
+        self.plan = None
+        self.focus_video = None
+        self.selected.clear()
+        self.rows.delete(*self.rows.get_children())
+        self.status.set("Scan to match your subtitles.")
+        self.details.set("Existing subtitle files are always kept.")
+        self.focus_label.configure(text="Local conversion only")
+        self.show_all.pack_forget()
+        self.buttons()
 
-    def choose(self):
-        path = filedialog.askdirectory(parent=self.root, title="Choose a movie or series folder", mustexist=True)
-        if path:
-            self.location.set(path)
-            self.scan_again()
+    def clear_focus(self):
+        self.focus_video = None
+        self.refresh()
 
     def scan_again(self):
-        if self.busy or self.location.get() == "No folder selected":
+        if self.busy or not self.location.get().strip():
             return
         self.plan = None
         self.selected.clear()
@@ -143,11 +136,13 @@ class Organizer:
         self.stop.pack(side="right")
         self.status.set("Reading filenames…")
         self.details.set("Video contents are not read during the scan.")
-        path, deep = self.location.get(), self.recursive.get()
-        self.background(lambda: scan(path, deep, self.cancel))
+        path, deep = self.location.get().strip().strip('"'), self.recursive.get()
+        self.background(lambda: self.workspace.organizer_plan(path, deep, self.cancel))
 
     def background(self, task):
         self.busy = True
+        self.workspace.busy(True)
+        self.notebook.tab(0, state="disabled")
         self.buttons()
         def run():
             try:
@@ -165,6 +160,8 @@ class Organizer:
             return
         self.stop.pack_forget()
         self.busy = False
+        self.workspace.busy(False)
+        self.notebook.tab(0, state="normal")
         if isinstance(result, Exception):
             self.status.set("Scan cancelled" if isinstance(result, InterruptedError) else "Could not finish")
             self.details.set(str(result))
@@ -176,6 +173,8 @@ class Organizer:
                 messagebox.showwarning("Some files could not be read", "\n".join(result.warnings[:6]))
         else:
             saved, failed = result
+            if saved:
+                self.workspace.files_changed(1)
             self.selected.clear()
             self.filter.set("All files")
             messagebox.showinfo("Export complete", f"{saved} created. {len(failed)} skipped.\n" + "\n".join(failed[:6]))
@@ -188,7 +187,16 @@ class Organizer:
         self.selected = {i for i in self.selected if self.plan.entries[i].state == "Ready"}
         self.rows.delete(*self.rows.get_children())
         entries = self.plan.entries
+        if self.focus_video:
+            self.focus_label.configure(text=self.focus_video.name, width=48)
+            self.show_all.pack(side="right")
+        else:
+            self.focus_label.configure(text="Local conversion only")
+            self.show_all.pack_forget()
         for i, entry in enumerate(entries):
+            if self.focus_video and (not entry.choices or entry.choices[0].parent != self.focus_video.parent
+                                     or entry.video not in (None, self.focus_video)):
+                continue
             if self.filter.get() not in ("All files", entry.state):
                 continue
             label = ("[x]" if i in self.selected else "[  ]") if entry.state == "Ready" else "—"
@@ -197,8 +205,10 @@ class Organizer:
             self.rows.insert("", "end", iid=str(i), values=(label, source, name, entry.state), tags=(entry.state,))
         ready = sum(e.state == "Ready" for e in entries)
         self.status.set(f"{len(self.plan.videos)} videos    ·    {len(entries)} subtitles    ·    {ready} ready")
-        self.details.set("Select a row to inspect the match. Click its Save box to include it." if entries else
-                         "No SRT, ASS, SSA or WebVTT subtitles found. Try including subfolders.")
+        if self.focus_video:
+            self.status.set(f"{len(self.rows.get_children())} files for this video or awaiting a match")
+        self.details.set("Select a row to inspect the match. Click its Save box to include it."
+                         if self.rows.get_children() else "No matching external text subtitles in this view.")
         self.buttons()
 
     def current(self):
@@ -212,7 +222,8 @@ class Organizer:
             self.details.set(f"{entry.note}   ·   {entry.source.name}" +
                              (f"  →  {entry.output.name}" if entry.output else ""))
             self.video.configure(values=["Skip / choose video"] + [p.name for p in entry.choices])
-            self.video.current(1 + entry.choices.index(entry.video) if entry.video else 0)
+            suggested = entry.video or self.focus_video
+            self.video.current(1 + entry.choices.index(suggested) if suggested in entry.choices else 0)
             self.lang.current(next((i for i, (_, code) in enumerate(self.languages, 1) if code == entry.language), 0))
         else:
             self.video.set("")
@@ -222,7 +233,7 @@ class Organizer:
     def buttons(self):
         index = self.current()
         can_edit = index is not None and self.plan.entries[index].state not in ("Unmatched", "Created")
-        for button, active in ((self.open, True), (self.deep, True), (self.rescan, self.location.get() != "No folder selected"),
+        for button, active in ((self.back, True), (self.show_all, True),
                                (self.all, self.plan is not None), (self.none, bool(self.selected)),
                                (self.match, can_edit), (self.apply, bool(self.selected))):
             button.configure(state="normal" if active and not self.busy else "disabled")
@@ -265,8 +276,9 @@ class Organizer:
         self.selected.discard(index)
         self.filter.set("All files")
         self.refresh()
-        self.rows.selection_set(str(index))
-        self.rows.see(str(index))
+        if self.rows.exists(str(index)):
+            self.rows.selection_set(str(index))
+            self.rows.see(str(index))
 
     def write(self):
         if not self.selected or self.busy:
@@ -291,11 +303,31 @@ class Organizer:
 
 def main():
     root = tk.Tk()
+    root.title("Sublexarr  ·  Desktop")
+    root.geometry("1060x740")
+    root.minsize(890, 600)
+    root.configure(bg="#f5f8fa")
+    root.option_add("*Font", "{Segoe UI} 10")
     if sys.argv[1:] == ["--self-check"]:
-        # Exercise the packaged UI, language data and conversion offline.
-        from tempfile import TemporaryDirectory
         root.withdraw()
-        app = Organizer(root)
+    workspace = Workspace(root)
+    app = Organizer(workspace)
+    translation = TranslationPanel(workspace)
+    workspace.attach(translation, app)
+
+    def close():
+        if translation.busy:
+            translation.stop_work()
+            return
+        if app.busy and app.plan:
+            return
+        app.cancel.set()
+        root.destroy()
+
+    root.protocol("WM_DELETE_WINDOW", close)
+    if sys.argv[1:] == ["--self-check"]:
+        from tempfile import TemporaryDirectory
+        from desktop.self_check import verify
         with TemporaryDirectory() as test:
             folder = Path(test)
             (folder / "Example.mkv").touch()
@@ -308,9 +340,13 @@ def main():
             assert app.selected == {0}
             target = app.plan.write(app.plan.entries[0])
             assert target.name == "Example.sl.srt" and "Živjo!" in target.read_text(encoding="utf-8")
+            verify(translation, folder)
         root.destroy()
     else:
-        Organizer(root)
+        # A local shortcut may preselect a library, but cannot select or translate any title.
+        if len(sys.argv) == 3 and sys.argv[1] == "--folder":
+            translation.folder.set(sys.argv[2])
+            root.after(100, workspace.activate)
         root.mainloop()
 
 

@@ -52,6 +52,12 @@ def _parts(stem):
     code = None
     while parts:
         word = parts[-1]
+        if len(parts) > 1 and (parts[-2], word) in {
+            ("sl", "si"), ("en", "us"), ("en", "gb"), ("en", "uk"), ("en", "au"), ("en", "ca")
+        } and code is None:
+            parts.pop()
+            code = parts.pop()
+            continue
         if word in FLAGS:
             flags.append(FLAGS[word])
         elif word == "hi" and (code or (len(parts) > 1 and parts[-2] in ALIASES)):
@@ -129,19 +135,9 @@ class Plan:
                 or entry.video not in entry.choices):
             raise ValueError("This match is not ready.")
         source, target = entry.source, entry.output
-        for path, signature in [(source, entry.signature), (entry.video, self.videos[entry.video])]:
-            info = path.lstat()
-            if (_link(info) or not stat.S_ISREG(info.st_mode) or _signature(info) != signature
-                    or not path.resolve(strict=True).is_relative_to(self.root)):
-                raise ValueError("The file or its location changed. Scan again.")
-        with source.open("rb") as file:
-            if not os.path.samestat(source.stat(), os.fstat(file.fileno())):
-                raise ValueError("The source changed. Scan again.")
-            data = file.read(MAX_BYTES + 1)
-            if _signature(os.fstat(file.fileno())) != entry.signature:
-                raise ValueError("The source changed. Scan again.")
-        if len(data) > MAX_BYTES:
-            raise ValueError("Subtitle exceeds the 10 MiB limit.")
+        check_file(self.root, entry.video, self.videos[entry.video])
+        check_file(self.root, source, entry.signature)
+        data = read_file(source, entry.signature)
         text = data.decode("utf-8-sig")
         subs = pysubs2.SSAFile.from_string(text, format_=source.suffix[1:].lower())
         subs.events = [cue for cue in subs.get_text_events() if cue.plaintext.strip()]
@@ -150,29 +146,53 @@ class Plan:
         payload = data if source.suffix.lower() == ".srt" else subs.to_string("srt").encode("utf-8")
         if not payload.strip():
             raise ValueError("Conversion produced an empty file.")
-        # Publish only a complete file. Neither operation overwrites a concurrent arrival.
-        file = NamedTemporaryFile(dir=target.parent, suffix=".tmp", delete=False)
-        temp = Path(file.name)
-        try:
-            with file:
-                file.write(payload)
-            if os.name == "nt":
-                os.rename(temp, target)
-            else:
-                os.link(temp, target)
-        finally:
-            temp.unlink(missing_ok=True)
+        publish(target, payload)
         self.existing.add(str(target).casefold())
         entry.state, entry.note = "Created", "New SRT saved. Original kept."
         return target
 
 
-def scan(directory, recursive=True, cancel=None):
+def check_file(root, path, signature):
+    info = path.lstat()
+    if (_link(info) or not stat.S_ISREG(info.st_mode) or _signature(info) != signature
+            or not path.resolve(strict=True).is_relative_to(root)):
+        raise ValueError("The file or its location changed. Scan again.")
+
+
+def read_file(source, signature):
+    with source.open("rb") as file:
+        if not os.path.samestat(source.stat(), os.fstat(file.fileno())):
+            raise ValueError("The source changed. Scan again.")
+        data = file.read(MAX_BYTES + 1)
+        if _signature(os.fstat(file.fileno())) != signature:
+            raise ValueError("The source changed. Scan again.")
+    if len(data) > MAX_BYTES:
+        raise ValueError("Subtitle exceeds the 10 MiB limit.")
+    return data
+
+
+def publish(target, payload):
+    # Publish only a complete file. Neither operation overwrites a concurrent arrival.
+    file = NamedTemporaryFile(dir=target.parent, suffix=".tmp", delete=False)
+    temp = Path(file.name)
+    try:
+        with file:
+            file.write(payload)
+        if os.name == "nt":
+            os.rename(temp, target)
+        else:
+            os.link(temp, target)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def scan(directory, recursive=True, cancel=None, *, extra_formats=(), skip_dirs=()):
     """Enumerate file names and metadata once. No media or subtitle bodies are read."""
     root = Path(directory).resolve(strict=True)
     if not root.is_dir():
         raise NotADirectoryError(root)
     cancel = cancel or Event()
+    formats = VIDEO | SUBTITLES | set(extra_formats)
     pending = [root]
     videos, subtitles = {}, {}
     groups = defaultdict(list)
@@ -192,11 +212,11 @@ def scan(directory, recursive=True, cancel=None):
                     path = Path(file.path)
                     try:
                         if file.is_dir(follow_symlinks=False):
-                            if recursive and not _link(file.stat(follow_symlinks=False)):
+                            if recursive and file.name.casefold() not in skip_dirs and not _link(file.stat(follow_symlinks=False)):
                                 pending.append(path)
                             continue
                         ext = path.suffix.casefold()
-                        if ext not in VIDEO | SUBTITLES:
+                        if ext not in formats:
                             continue
                         info = file.stat(follow_symlinks=False)
                         if _link(info) or not stat.S_ISREG(info.st_mode):

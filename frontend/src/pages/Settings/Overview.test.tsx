@@ -45,3 +45,14 @@ it("links to real setup pages and lets people find advanced options by task", as
     screen.getByText("Application and security").closest("a"),
   ).toHaveAttribute("href", "/settings/application/general");
 });
+
+it("offers the desktop workflow without requiring a connected media service", async () => {
+  customRender(<Overview />);
+  const toggle = screen.getByRole("button", { name: "Use a folder instead" });
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await userEvent.click(toggle);
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(screen.getByText(/Open Sublexarr-Organizer.exe/)).toBeInTheDocument();
+  await userEvent.click(toggle);
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+});

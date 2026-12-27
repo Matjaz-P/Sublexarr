@@ -2,6 +2,8 @@
 
 **Local design branch · 27 December 2026 · Compared with main at 3196858**
 
+**Desktop update.** This report describes the original organizer preview. The [current standalone build](../desktop/README.md) also supports scanning for missing Slovenian subtitles, Gemini translation and local OCR.
+
 ## Recommendation
 
 Keep the existing navigation, tables, theme, job queue and direct URLs. Change the starting point and put decisions in the order people make them. A new user should be able to connect a library, choose a language, and try one subtitle before thinking about automatic downloads.

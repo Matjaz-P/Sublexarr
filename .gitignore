@@ -13,6 +13,8 @@ bazarr.pid
 /sublexarr*.tar
 /sublexarr*.tar.gz
 /.docker-test/
+/.desktop-local/
+**/.env.gemini
 /frontend/.env.local
 /frontend/.env.*.local
 
